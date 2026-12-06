@@ -1,0 +1,235 @@
+using System.Text;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Controls.Primitives;
+using FiFM.Core;
+
+namespace FiFM.App;
+
+/// <summary>
+/// Вспомогательные диалоги UI: ввод текста, подтверждение «Да/Нет»,
+/// просмотр текстового файла (F3) и свойства элемента (Alt+Enter).
+/// Кнопка OK закрывает окно результатом true, «Отмена»/Esc — false.
+/// </summary>
+public static class UiHelpers
+{
+    /// <summary>Максимальный объём текста, отображаемого просмотрщиком (256 КБ).</summary>
+    private const int ViewerMaxBytes = 256 * 1024;
+
+    /// <summary>Шрифт с моноширинным начертанием для просмотра/свойств.</summary>
+    private static readonly FontFamily MonoFont = new("Cascadia Mono, Consolas, DejaVu Sans Mono, monospace");
+
+    /// <summary>
+    /// Запрашивает у пользователя текст. Возвращает строку или null при отмене.
+    /// </summary>
+    public static async Task<string?> AskText(string title, string prompt, string initial = "")
+    {
+        var (dialog, input) = CreateShell(title);
+        var ok = OkButton(dialog, result: true);
+        var cancel = CancelButton(dialog);
+
+        dialog.Content = Body(
+            new TextBlock { Text = prompt },
+            input,
+            Buttons(ok, cancel));
+
+        var accepted = await ShowModal(dialog);
+        return accepted == true ? input.Text : null;
+    }
+
+    /// <summary>Запрашивает подтверждение «Да/Нет».</summary>
+    public static async Task<bool> Confirm(string title, string message)
+    {
+        var (dialog, _) = CreateShell(title);
+        dialog.Content = Body(
+            new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 440 },
+            Buttons(OkButton(dialog, result: true, content: "Да"), CancelButton(dialog)));
+
+        return await ShowModal(dialog) == true;
+    }
+
+    /// <summary>Спрашивает, перезаписывать ли существующие файлы в целевом каталоге.</summary>
+    public static async Task<bool> ConfirmOverwrite(string destDir)
+        => await Confirm("Копирование/перемещение",
+            $"Целевой каталог: {destDir}\nПерезаписывать существующие файлы?");
+
+    /// <summary>
+    /// Просмотрщик текстовых файлов (F3): показывает содержимое в режиме только чтение.
+    /// Файлы больше 256 КБ отображаются урезанными.
+    /// </summary>
+    public static void ShowTextViewer(string path)
+    {
+        var text = ReadTextPreview(path, out var truncated);
+        var box = new TextBox
+        {
+            Text = text,
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            FontFamily = MonoFont,
+            Width = 720,
+            Height = 480,
+        };
+        ScrollViewer.SetHorizontalScrollBarVisibility(box, ScrollBarVisibility.Auto);
+        ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
+        var dialog = CreateViewerShell(Path.GetFileName(path));
+        dialog.Content = Body(box);
+        _ = ShowModal(dialog); // модально, результат не важен
+    }
+
+    /// <summary>
+    /// Диалог свойств элемента (Alt+Enter): имя, путь, тип, размер
+    /// (для каталога — рекурсивный подсчёт), дата изменения, атрибуты.
+    /// </summary>
+    public static void ShowProperties(FileEntry entry)
+    {
+        var lines = new List<string>
+        {
+            $"Имя: {entry.Name}",
+            $"Путь: {entry.FullPath}",
+            $"Тип: {(entry.IsDirectory ? "Каталог" : "Файл")}",
+        };
+
+        if (entry.IsDirectory)
+        {
+            var (size, count) = CalculateDirectorySize(entry.FullPath);
+            lines.Add($"Размер: {FileEntry.FormatSize(size)} (элементов: {count})");
+        }
+        else
+        {
+            lines.Add($"Размер: {FileEntry.FormatSize(entry.Size)} ({entry.Size} байт)");
+        }
+
+        if (entry.Modified != default)
+            lines.Add($"Изменён: {entry.Modified:dd.MM.yyyy HH:mm:ss}");
+        lines.Add($"Атрибуты: {entry.Attributes}");
+        lines.Add($"Свободно: {FileEntry.FormatSize(new DriveInfo(Path.GetPathRoot(entry.FullPath)!).AvailableFreeSpace)}");
+
+        var dialog = CreateViewerShell($"Свойства — {entry.Name}");
+        dialog.Content = Body(new TextBlock
+        {
+            Text = string.Join("\n", lines),
+            FontFamily = MonoFont,
+            MaxWidth = 560,
+        });
+        _ = ShowModal(dialog);
+    }
+
+    /// <summary>Читает начало файла как текст; помечает урезание больших файлов.</summary>
+    private static string ReadTextPreview(string path, out bool truncated)
+    {
+        truncated = false;
+        try
+        {
+            var length = new FileInfo(path).Length;
+            var read = Math.Min(length, ViewerMaxBytes);
+            truncated = length > ViewerMaxBytes;
+            var buffer = new byte[read];
+            using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            stream.ReadExactly(buffer);
+            // Кодировка по умолчанию системы — компромисс для смешанных файлов
+            var text = OperatingSystem.IsWindows()
+                ? Encoding.Default.GetString(buffer)
+                : Encoding.UTF8.GetString(buffer);
+            return truncated ? text + "\n\n... файл урезан для просмотра (показаны первые 256 КБ)" : text;
+        }
+        catch (Exception ex)
+        {
+            return $"Не удалось прочитать файл: {ex.Message}";
+        }
+    }
+
+    /// <summary>Рекурсивно считает размер и число элементов каталога.</summary>
+    private static (long Size, int Count) CalculateDirectorySize(string path)
+    {
+        long size = 0;
+        var count = 0;
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+            {
+                size += new FileInfo(file).Length;
+                count++;
+            }
+        }
+        catch (Exception)
+        {
+            // Недоступные вложенные каталоги пропускаем
+        }
+        return (size, count);
+    }
+
+    /// <summary>Создаёт модальное окно с настройками по умолчанию и полем ввода.</summary>
+    private static (Window Dialog, TextBox Input) CreateShell(string title)
+    {
+        var dialog = new Window
+        {
+            Title = title,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            CanResize = false,
+        };
+        return (dialog, new TextBox { MinWidth = 320 });
+    }
+
+    /// <summary>Создаёт окно просмотрщика/свойств заданного размера.</summary>
+    private static Window CreateViewerShell(string title) => new()
+    {
+        Title = title,
+        Width = 780,
+        Height = 560,
+        WindowStartupLocation = WindowStartupLocation.CenterScreen,
+    };
+
+    /// <summary>Кнопка OK: закрывает диалог значением <paramref name="result"/>.</summary>
+    private static Button OkButton(Window dialog, bool result, string content = "OK")
+    {
+        var button = new Button { Content = content, MinWidth = 80, IsDefault = true };
+        button.Click += (_, _) => dialog.Close(result);
+        return button;
+    }
+
+    /// <summary>Кнопка «Отмена» (закрывает диалог false).</summary>
+    private static Button CancelButton(Window dialog)
+    {
+        var button = new Button { Content = "Отмена", MinWidth = 80, IsCancel = true };
+        button.Click += (_, _) => dialog.Close(false);
+        return button;
+    }
+
+    /// <summary>Строка из кнопок, выровненная вправо.</summary>
+    private static Control Buttons(params Button[] buttons)
+    {
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        foreach (var b in buttons) panel.Children.Add(b);
+        return panel;
+    }
+
+    /// <summary>Тело диалога: элементы содержимого + кнопки, с отступами.</summary>
+    private static Control Body(params Control[] content)
+    {
+        var panel = new StackPanel { Spacing = 12, Margin = new Thickness(16) };
+        foreach (var c in content) panel.Children.Add(c);
+        return panel;
+    }
+
+    /// <summary>Главное окно приложения или null (для Owner у диалогов).</summary>
+    private static Window? Owner() => (Application.Current?.ApplicationLifetime
+        as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+
+    /// <summary>Показывает диалог модально относительно главного окна.</summary>
+    private static async Task<bool?> ShowModal(Window dialog)
+    {
+        var owner = Owner();
+        // Диалоги всегда вызываются из главного окна; если его нет — отмена.
+        if (owner is null) return null;
+        return await dialog.ShowDialog<bool?>(owner);
+    }
+}

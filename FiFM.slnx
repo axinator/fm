@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FiFM.App/FiFM.App.csproj" />
+    <Project Path="src/FiFM.Core/FiFM.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FiFM.Core.Tests/FiFM.Core.Tests.csproj" />
+  </Folder>
+</Solution>

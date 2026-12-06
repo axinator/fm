@@ -1,0 +1,430 @@
+using System.Windows.Input;
+using FiFM.Core;
+
+namespace FiFM.App;
+
+/// <summary>Простая реализация ICommand для привязки команд в XAML.</summary>
+public sealed class RelayCommand(Action execute, Func<bool>? canExecute = null) : ICommand
+{
+    /// <inheritdoc />
+    public event EventHandler? CanExecuteChanged;
+
+    /// <inheritdoc />
+    public bool CanExecute(object? parameter) => canExecute?.Invoke() ?? true;
+
+    /// <inheritdoc />
+    public void Execute(object? parameter) => execute();
+
+    /// <summary>Принудительно пересчитывает доступность команды.</summary>
+    public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+}
+
+/// <summary>
+/// ViewModel главного окна: две панели (<see cref="PanelViewModel"/>),
+/// активная панель и все команды файлового менеджера.
+/// </summary>
+public sealed class MainViewModel
+{
+    private readonly IFileSystem _fs;
+    private readonly FileOperations _ops;
+    private readonly LauncherService _launcher;
+    private readonly DriveService _drives;
+    private readonly PanelViewModel _left;
+    private readonly PanelViewModel _right;
+
+    /// <summary>Хранилище конфигурации (null — настройки не сохраняются).</summary>
+    public IConfigStore? ConfigStore { get; }
+
+    /// <summary>Текущая конфигурация (восстанавливается при старте, сохраняется через <see cref="CaptureConfig"/>).</summary>
+    public AppConfig Config { get; }
+    /// <summary>Курсор мыши находится в левой или правой панели.</summary>
+    public bool CursorInLeftPanel { get; set; } = true;
+
+    /// <summary>Внутренний буфер обмена (Ctrl+C/X/V в стиле TC).</summary>
+    public InternalClipboard Clipboard { get; } = new();
+
+    public MainViewModel(IFileSystem fs, FileOperations ops, LauncherService launcher,
+        string leftPath, string rightPath, DriveService? drives = null,
+        IConfigStore? configStore = null, AppConfig? config = null)
+    {
+        _fs = fs;
+        _ops = ops;
+        _launcher = launcher;
+        _drives = drives ?? new DriveService(new RealDriveProvider());
+        ConfigStore = configStore;
+        Config = config ?? configStore?.Load() ?? new AppConfig();
+
+        // Восстанавливаем каталог панели из конфигурации, если он существует
+        _left = new PanelViewModel(fs, new PanelModel(fs, ResolvePath(Config.Left.Path, leftPath)));
+        _right = new PanelViewModel(fs, new PanelModel(fs, ResolvePath(Config.Right.Path, rightPath)));
+
+        // Восстанавливаем сортировку и показ скрытых файлов
+        _left.SortColumn = Config.Left.SortColumn;
+        _left.SortDirection = Config.Left.SortDescending ? SortDirection.Descending : SortDirection.Ascending;
+        _right.SortColumn = Config.Right.SortColumn;
+        _right.SortDirection = Config.Right.SortDescending ? SortDirection.Descending : SortDirection.Ascending;
+        if (Config.ShowHidden)
+        {
+            _left.ShowHidden = true;
+            _right.ShowHidden = true;
+        }
+        _left.ApplySort();
+        _right.ApplySort();
+    }
+
+    /// <summary>Каталог из конфигурации, если он существует; иначе — запасной.</summary>
+    private static string ResolvePath(string configured, string fallback) =>
+        !string.IsNullOrEmpty(configured) && Directory.Exists(configured) ? configured : fallback;
+
+    /// <summary>
+    /// Зафиксировать текущее состояние панелей в <see cref="Config"/> и сохранить его.
+    /// Вызывается при выходе из приложения и после применения настроек.
+    /// </summary>
+    public void CaptureConfig()
+    {
+        Config.Left.Path = _left.CurrentPath;
+        Config.Right.Path = _right.CurrentPath;
+        Config.Left.SortColumn = _left.SortColumn;
+        Config.Left.SortDescending = _left.SortDirection == SortDirection.Descending;
+        Config.Right.SortColumn = _right.SortColumn;
+        Config.Right.SortDescending = _right.SortDirection == SortDirection.Descending;
+        Config.ShowHidden = _left.ShowHidden;
+        ConfigStore?.Save(Config);
+    }
+
+    /// <summary>Левая панель.</summary>
+    public PanelViewModel Left => _left;
+
+    /// <summary>Правая панель.</summary>
+    public PanelViewModel Right => _right;
+
+    /// <summary>Активная панель (куда смотрит курсор).</summary>
+    public PanelViewModel Active => CursorInLeftPanel ? _left : _right;
+
+    /// <summary>Целевая панель для операций копирования/перемещения.</summary>
+    public PanelViewModel Inactive => CursorInLeftPanel ? _right : _left;
+
+    /// <summary>Текст строки состояния.</summary>
+    public string StatusText => Active.StatusText;
+
+    /// <summary>Список доступных дисков (для строки дисков панелей).</summary>
+    public IReadOnlyList<DriveItem> Drives => _drives.GetDrives();
+
+    /// <summary>Файловая система, используемая панелями (для диалогов поиска).</summary>
+    public IFileSystem FileSystem => _fs;
+
+    /// <summary>Открыть настройки приложения (F9); устанавливается окном.</summary>
+    public Action? OpenSettingsDialog { get; set; }
+
+    /// <summary>Открыть диалог поиска (Alt+F7); устанавливается окном.</summary>
+    public Action? OpenSearchDialog { get; set; }
+
+    /// <summary>Открыть диалог массового переименования (Ctrl+M); устанавливается окном.</summary>
+    public Action? OpenMultiRenameDialog { get; set; }
+
+    /// <summary>Открыть свойства выделенного элемента (Alt+Enter); устанавливается окном.</summary>
+    public Action? OpenPropertiesDialog { get; set; }
+
+    // ============================ Команды ============================
+
+    /// <summary>Перейти в родительский каталог (Backspace).</summary>
+    public ICommand UpCommand => new RelayCommand(() => { Active.Model.GoUp(); UpdateAll(); });
+
+    /// <summary>История назад (Alt+Left).</summary>
+    public ICommand BackCommand => new RelayCommand(() =>
+    {
+        if (Active.Model.History.CanGoBack) { SafeNavigate(() => Active.Model.NavigateTo(Active.Model.History.GoBack())); UpdateAll(); }
+    });
+
+    /// <summary>История вперёд (Alt+Right).</summary>
+    public ICommand ForwardCommand => new RelayCommand(() =>
+    {
+        if (Active.Model.History.CanGoForward) { SafeNavigate(() => Active.Model.NavigateTo(Active.Model.History.GoForward())); UpdateAll(); }
+    });
+
+    /// <summary>Обновить обе панели (Ctrl+R).</summary>
+    public ICommand RefreshCommand => new RelayCommand(() => UpdateAll());
+
+    /// <summary>Создать каталог (F7).</summary>
+    public ICommand NewFolderCommand => new RelayCommand(async () =>
+    {
+        var name = await UiHelpers.AskText("Новый каталог", "Имя нового каталога:");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var result = _ops.CreateDirectory(Active.CurrentPath, name);
+        ReportResult(result);
+        UpdateAll();
+    });
+
+    /// <summary>Создать пустой файл (Ctrl+N).</summary>
+    public ICommand NewFileCommand => new RelayCommand(async () =>
+    {
+        var name = await UiHelpers.AskText("Новый файл", "Имя нового файла:");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var result = _ops.CreateFile(Active.CurrentPath, name);
+        ReportResult(result);
+        UpdateAll();
+    });
+
+    /// <summary>Переименовать выделенный элемент (F2).</summary>
+    public ICommand RenameCommand => new RelayCommand(async () =>
+    {
+        var entry = GetSingleSelected();
+        if (entry is null) return;
+        var name = await UiHelpers.AskText("Переименование", "Новое имя:", entry.Name);
+        if (string.IsNullOrWhiteSpace(name) || name == entry.Name) return;
+        var result = _ops.Rename(entry.FullPath, name);
+        ReportResult(result);
+        UpdateAll();
+    });
+
+    /// <summary>Удалить выделенное (F8); подтверждение — по настройке ConfirmDelete.</summary>
+    public ICommand DeleteCommand => new RelayCommand(async () =>
+    {
+        var items = Active.Model.Entries.Where(e => Active.Model.SelectedPaths.Contains(e.FullPath)).ToList();
+        if (items.Count == 0) return;
+        if (Config.ConfirmDelete)
+        {
+            var confirm = await UiHelpers.Confirm("Подтверждение удаления",
+                $"Удалить {items.Count} элемент(ов) безвозвратно?");
+            if (!confirm) return;
+        }
+        var result = _ops.Delete(items);
+        ReportResult(result);
+        UpdateAll();
+    });
+
+    /// <summary>Копировать из активной панели в панель под курсором (F5).</summary>
+    public ICommand CopyCommand => new RelayCommand(async () =>
+    {
+        var items = GetSelectedItems();
+        if (items.Count == 0) return;
+        var overwrite = await UiHelpers.ConfirmOverwrite(Inactive.CurrentPath);
+        var result = _ops.Copy(items, Inactive.CurrentPath, overwrite, ReportProgress);
+        ReportResult(result);
+        UpdateAll();
+    });
+
+    /// <summary>Переместить из активной панели в панель под курсором (F6).</summary>
+    public ICommand MoveCommand => new RelayCommand(async () =>
+    {
+        var items = GetSelectedItems();
+        if (items.Count == 0) return;
+        var overwrite = await UiHelpers.ConfirmOverwrite(Inactive.CurrentPath);
+        var result = _ops.Move(items, Inactive.CurrentPath, overwrite, ReportProgress);
+        ReportResult(result);
+        UpdateAll();
+    });
+
+    /// <summary>Открыть терминал в активном каталоге.</summary>
+    public ICommand TerminalCommand => new RelayCommand(() => _launcher.OpenTerminal(Active.CurrentPath));
+
+    /// <summary>Просмотр текстового файла (F3).</summary>
+    public ICommand ViewCommand => new RelayCommand(() =>
+    {
+        var entry = GetSingleSelected();
+        if (entry is null || entry.IsDirectory) return;
+        UiHelpers.ShowTextViewer(entry.FullPath);
+    });
+
+    /// <summary>Редактировать в приложении по умолчанию (F4).</summary>
+    public ICommand EditCommand => new RelayCommand(() =>
+    {
+        var entry = GetSingleSelected();
+        if (entry is not null && !entry.IsDirectory) _launcher.OpenFile(entry.FullPath);
+    });
+
+    /// <summary>Свойства выделенного элемента (Alt+Enter).</summary>
+    public ICommand PropertiesCommand => new RelayCommand(() => OpenPropertiesDialog?.Invoke());
+
+    /// <summary>Поиск файлов (Alt+F7).</summary>
+    public ICommand SearchCommand => new RelayCommand(() => OpenSearchDialog?.Invoke());
+
+    /// <summary>Массовое переименование (Ctrl+M).</summary>
+    public ICommand MultiRenameCommand => new RelayCommand(() => OpenMultiRenameDialog?.Invoke());
+
+    /// <summary>Настройки приложения (F9).</summary>
+    public ICommand SettingsCommand => new RelayCommand(() => OpenSettingsDialog?.Invoke());
+
+    /// <summary>Копировать выделенное во внутренний буфер (Ctrl+C).</summary>
+    public ICommand CopyToClipboardCommand => new RelayCommand(() =>
+    {
+        var paths = GetSelectedItems().Select(e => e.FullPath).ToList();
+        if (paths.Count == 0) return;
+        Clipboard.SetCopy(paths);
+        Active.StatusText = $"В буфер скопировано: {paths.Count}";
+    });
+
+    /// <summary>Вырезать выделенное во внутренний буфер (Ctrl+X).</summary>
+    public ICommand CutToClipboardCommand => new RelayCommand(() =>
+    {
+        var paths = GetSelectedItems().Select(e => e.FullPath).ToList();
+        if (paths.Count == 0) return;
+        Clipboard.SetCut(paths);
+        Active.StatusText = $"В буфер вырезано: {paths.Count}";
+    });
+
+    /// <summary>Вставить содержимое буфера в активный каталог (Ctrl+V).</summary>
+    public ICommand PasteCommand => new RelayCommand(async () =>
+    {
+        if (!Clipboard.HasContent) return;
+        // Разрешаем пути в элементы; пропавшие источники пропускаем
+        var entries = Clipboard.Paths.Select(ResolveEntry).Where(e => e is not null).Select(e => e!).ToList();
+        if (entries.Count == 0) { Clipboard.Clear(); Active.StatusText = "Буфер пуст"; return; }
+
+        var overwrite = await UiHelpers.ConfirmOverwrite(Active.CurrentPath);
+        var result = Clipboard.Operation == ClipboardOperation.Cut
+            ? _ops.Move(entries, Active.CurrentPath, overwrite, ReportProgress)
+            : _ops.Copy(entries, Active.CurrentPath, overwrite, ReportProgress);
+        ReportResult(result);
+        // После перемещения источник исчез — буфер больше не нужен
+        if (Clipboard.Operation == ClipboardOperation.Cut) Clipboard.Clear();
+        UpdateAll();
+    });
+
+    /// <summary>Предыдущий диск (Ctrl+PgUp).</summary>
+    public ICommand PrevDriveCommand => new RelayCommand(() => SwitchDrive(-1));
+
+    /// <summary>Следующий диск (Ctrl+PgDn).</summary>
+    public ICommand NextDriveCommand => new RelayCommand(() => SwitchDrive(1));
+
+    /// <summary>Открывает выбранный элемент: «..»/каталог — навигация, файл — запуск.</summary>
+    public void OpenEntry(FileEntry entry)
+    {
+        if (entry.IsParent)
+        {
+            Active.Model.GoUp();
+        }
+        else if (entry.IsDirectory)
+        {
+            SafeNavigate(() => Active.Model.NavigateTo(entry.FullPath));
+        }
+        else
+        {
+            _launcher.OpenFile(entry.FullPath);
+        }
+        UpdateAll();
+    }
+
+    /// <summary>Выделить всё (Ctrl+A).</summary>
+    public ICommand SelectAllCommand => new RelayCommand(() => { Active.Model.SelectAll(); SyncUiSelection(); UpdateAll(); });
+
+    /// <summary>Инвертировать выделение (Ctrl+I).</summary>
+    public ICommand InvertSelectionCommand => new RelayCommand(() => { Active.Model.InvertSelection(); SyncUiSelection(); UpdateAll(); });
+
+    /// <summary>Показать/скрыть скрытые файлы (Ctrl+D).</summary>
+    public ICommand ShowHiddenCommand => new RelayCommand(() =>
+    {
+        Active.ShowHidden = !Active.ShowHidden;
+        SyncUiSelection();
+        UpdateAll();
+    });
+
+    /// <summary>Запросить фильтр по маске (Ctrl+H).</summary>
+    public ICommand FilterCommand => new RelayCommand(async () =>
+    {
+        var mask = await UiHelpers.AskText("Фильтр",
+            "Маска имени (например *.txt, пусто — все):", Active.FilterMask ?? string.Empty);
+        Active.FilterMask = mask;
+        SyncUiSelection();
+        UpdateAll();
+    });
+
+    /// <summary>Переключить активную панель (Tab).</summary>
+    public ICommand SwitchPanelCommand => new RelayCommand(() => CursorInLeftPanel = !CursorInLeftPanel);
+
+    /// <summary>Выход (Alt+F4).</summary>
+    public ICommand ExitCommand => new RelayCommand(() =>
+        (Avalonia.Application.Current?.ApplicationLifetime
+            as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown());
+
+    // ======================== Вспомогательные ========================
+
+    /// <summary>Выполняет навигацию, подавляя ошибки доступа.</summary>
+    private void SafeNavigate(Action navigate)
+    {
+        try { navigate(); }
+        catch (DirectoryNotFoundException) { /* каталог удалён — игнорируем */ }
+    }
+
+    /// <summary>Выбранные элементы активной панели.</summary>
+    private IReadOnlyList<FileEntry> GetSelectedItems()
+        => Active.Model.Entries.Where(e => Active.Model.SelectedPaths.Contains(e.FullPath)).ToList();
+
+    /// <summary>Открывает единственный выделенный элемент активной панели (контекстное меню).</summary>
+    public void OpenSelectedEntry()
+    {
+        var entry = GetSingleSelected();
+        if (entry is not null) OpenEntry(entry);
+    }
+
+    /// <summary>Единственный выделенный элемент или null.</summary>
+    private FileEntry? GetSingleSelected()
+    {
+        var items = GetSelectedItems();
+        return items.Count == 1 ? items[0] : null;
+    }
+
+    /// <summary>Переключается на предыдущий/следующий диск активной панели.</summary>
+    private void SwitchDrive(int step)
+    {
+        var next = DriveService.NextDrive(Active.CurrentPath, Drives, step);
+        if (next is not null)
+        {
+            SafeNavigate(() => Active.Model.NavigateTo(next));
+            UpdateAll();
+        }
+    }
+
+    /// <summary>Создаёт FileEntry по пути из файловой системы; null если путь исчез.</summary>
+    private FileEntry? ResolveEntry(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                var fi = new FileInfo(path);
+                return new FileEntry
+                {
+                    FullPath = path,
+                    Name = fi.Name,
+                    Size = fi.Length,
+                    Modified = fi.LastWriteTime,
+                    Attributes = fi.Attributes,
+                };
+            }
+            if (Directory.Exists(path))
+                return new FileEntry { FullPath = path, Name = new DirectoryInfo(path).Name, IsDirectory = true };
+        }
+        catch (Exception) { /* недоступный путь — пропускаем */ }
+        return null;
+    }
+
+    /// <summary>Обновляет состояние обеих панелей и строку статуса.</summary>
+    public void UpdateAll()
+    {
+        _left.UpdateStatus();
+        _right.UpdateStatus();
+    }
+
+    /// <summary>Показывает прогресс операции в статус-баре активной панели.</summary>
+    private void ReportProgress(FileOperationProgress progress)
+    {
+        // Операции синхронные, поэтому прямой сеттер безопасен в UI-потоке
+        var name = string.IsNullOrEmpty(progress.CurrentName)
+            ? "Готово"
+            : $"{progress.Processed}/{progress.Total}: {progress.CurrentName}";
+        Active.StatusText = name;
+    }
+
+    /// <summary>Показывает результат операции в статус-баре.</summary>
+    private void ReportResult(OperationResult result)
+    {
+        if (result.Errors.Count == 0) return;
+        Active.StatusText = string.Join("; ", result.Errors);
+    }
+
+    /// <summary>Синхронизирует выделение UI с моделью (вызывается после Refresh).</summary>
+    public Action? SyncUiSelectionSetter { get; set; }
+
+    private void SyncUiSelection() => SyncUiSelectionSetter?.Invoke();
+}

@@ -1,0 +1,100 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using FiFM.Core;
+
+namespace FiFM.App;
+
+/// <summary>
+/// ViewModel одной панели файлового менеджера:
+/// обёртка над <see cref="PanelModel"/> с уведомлениями для Avalonia.
+/// </summary>
+public sealed class PanelViewModel : INotifyPropertyChanged
+{
+    private readonly PanelModel _model;
+    private readonly IFileSystem _fs;
+    private string _statusText = string.Empty;
+
+    public PanelViewModel(IFileSystem fs, PanelModel model)
+    {
+        _fs = fs;
+        _model = model;
+        _model.Changed += () => Refresh();
+        Items.Clear();
+        Refresh();
+    }
+
+    /// <summary>Элементы панели для привязки к списку в UI.</summary>
+    public ObservableCollection<FileEntry> Items { get; } = [];
+
+    /// <summary>Текущий путь панели.</summary>
+    public string CurrentPath => _model.CurrentPath;
+
+    /// <summary>Столбец/направление сортировки (используется MainWindow).</summary>
+    public SortColumn SortColumn { get; set; } = SortColumn.Name;
+    public SortDirection SortDirection { get; set; } = SortDirection.Ascending;
+
+    /// <summary>Сортирует элементы списка на месте (перестраивает Items).</summary>
+    public void ApplySort()
+    {
+        var sorted = EntrySorter.Sort(_model.Entries, SortColumn, SortDirection);
+        RebuildItems(sorted);
+    }
+
+    /// <summary>Пересобирает Items: «..» + отсортированные элементы.</summary>
+    private void RebuildItems(IReadOnlyList<FileEntry> sorted)
+    {
+        Items.Clear();
+        // Стиль Total Commander: «..» первым, если есть родительский каталог
+        if (_model.HasParentDirectory)
+            Items.Add(FileEntry.ParentEntry);
+        foreach (var e in sorted) Items.Add(e);
+    }
+
+    /// <summary>Строка состояния панели (выделение, место).</summary>
+    public string StatusText { get => _statusText; set { _statusText = value; OnPropertyChanged(); } }
+
+    /// <summary>Показывать скрытые файлы.</summary>
+    public bool ShowHidden
+    {
+        get => _model.ShowHidden;
+        set { _model.ShowHidden = value; _model.Refresh(); }
+    }
+
+    /// <summary>Маска фильтра; пустая строка — без фильтра.</summary>
+    public string? FilterMask
+    {
+        get => _model.FilterMask;
+        set { _model.FilterMask = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); _model.Refresh(); }
+    }
+
+    /// <summary>Модель панели (доступ для операций).</summary>
+    public PanelModel Model => _model;
+
+    /// <summary>
+    /// Перечитывает каталог и обновляет ObservableCollection (с сортировкой и «..»).
+    /// </summary>
+    public void Refresh()
+    {
+        RebuildItems(EntrySorter.Sort(_model.Entries, SortColumn, SortDirection));
+        OnPropertyChanged(nameof(CurrentPath));
+        UpdateStatus();
+    }
+
+    /// <summary>Обновляет строку состояния: количество, выделение, свободное место.</summary>
+    public void UpdateStatus()
+    {
+        var sel = _model.SelectedPaths.Count;
+        var size = sel > 0
+            ? $"; выбрано: {_model.GetSelectionSize()} ({FileEntry.FormatSize(_model.GetSelectionSize())})"
+            : string.Empty;
+        StatusText = $"{_model.Entries.Count} элементов{size}; свободно: " +
+                     FileEntry.FormatSize(_fs.GetFreeSpace(_model.CurrentPath));
+    }
+
+    /// <inheritdoc />
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

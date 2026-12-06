@@ -1,0 +1,52 @@
+namespace FiFM.Core;
+
+/// <summary>
+/// Абстракция файловой системы. Позволяет подменять реальную ФС
+/// в тестах и изолировать ядро от конкретной платформы.
+/// </summary>
+public interface IFileSystem
+{
+    /// <summary>Список корней (дисков Windows / точек монтирования Linux).</summary>
+    IReadOnlyList<string> GetRoots();
+
+    /// <summary>Проверка существования пути.</summary>
+    bool Exists(string path);
+
+    /// <summary>Проверка, что путь — каталог.</summary>
+    bool IsDirectory(string path);
+
+    /// <summary>Чтение каталога (с учётом опций отображения).</summary>
+    IReadOnlyList<FileEntry> ListDirectory(string path, DirectoryListOptions options);
+
+    /// <summary>Создание каталога (включая промежуточные).</summary>
+    void CreateDirectory(string path);
+
+    /// <summary>Создание пустого файла; возвращает false, если файл уже существует.</summary>
+    bool CreateFile(string path);
+
+    /// <summary>Переименование / перемещение внутри одного тома.</summary>
+    void Move(string source, string dest);
+
+    /// <summary>Копирование файла (переопределяет существующий).</summary>
+    void CopyFile(string sourceFile, string destFile, bool overwrite);
+
+    /// <summary>Копирование каталога рекурсивно.</summary>
+    void CopyDirectory(string sourceDir, string destDir, bool overwrite);
+
+    /// <summary>Удаление файла.</summary>
+    void DeleteFile(string path);
+
+    /// <summary>Удаление каталога рекурсивно.</summary>
+    void DeleteDirectory(string path);
+
+    /// <summary>Свободное место на томе, содержащем путь (в байтах).</summary>
+    long GetFreeSpace(string path);
+
+    /// <summary>Чтение содержимого файла как текста.</summary>
+    string ReadAllText(string path);
+}
+
+/// <summary>Опции отображения содержимого каталога.</summary>
+/// <param name="ShowHidden">Показывать скрытые элементы.</param>
+/// <param name="FilterMask">Маска имени, например "*.txt"; null — все файлы.</param>
+public readonly record struct DirectoryListOptions(bool ShowHidden = true, string? FilterMask = null);
