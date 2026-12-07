@@ -466,6 +466,10 @@ public partial class MainWindow : Window
         if (Math.Abs(pos.X - _dragStart.X) < 5 && Math.Abs(pos.Y - _dragStart.Y) < 5) return;
 
         // Собираем пути: нажатый элемент + всё выделение этой же панели
+        // Из архива перетаскивание запрещено (пути виртуальные)
+        if (_dragSourcePanel is not null &&
+            FiFM.Core.Archives.ArchivePath.IsArchive(_dragSourcePanel.CurrentPath))
+            return;
         var paths = new List<string>();
         if (list.SelectedItems is { } selected)
             foreach (var item in selected)
@@ -524,7 +528,8 @@ public partial class MainWindow : Window
         }
 
         // Валидация: нельзя бросать в себя/подкаталог источника
-        if (!DropPolicy.CanDrop(target.CurrentPath, paths))
+        if (!DropPolicy.CanDrop(target.CurrentPath, paths) ||
+            FiFM.Core.Archives.ArchivePath.IsArchive(target.CurrentPath))
         {
             e.DragEffects = DragDropEffects.None;
             return;

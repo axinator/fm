@@ -1,18 +1,23 @@
+using FiFM.Core.Archives;
+
 namespace FiFM.Core;
 
 /// <summary>
 /// Состояние одной панели файлового менеджера:
 /// текущий каталог, список элементов, выбранное, опции отображения.
+/// Поддерживает просмотр архивов как каталогов (zip/gz/tar).
 /// </summary>
 public sealed class PanelModel
 {
     private readonly IFileSystem _fs;
+    private readonly ArchiveService _archives;
     private readonly NavigationHistory _history = new();
 
-    /// <summary>Создаёт панель и сразу загружает указанный каталог.</summary>
-    public PanelModel(IFileSystem fs, string initialPath)
+    /// <summary>Создаёт панель и сразу загружает указанный каталог или архив.</summary>
+    public PanelModel(IFileSystem fs, string initialPath, ArchiveService? archives = null)
     {
         _fs = fs;
+        _archives = archives ?? new ArchiveService();
         NavigateTo(initialPath);
     }
 
@@ -37,10 +42,18 @@ public sealed class PanelModel
     /// <summary>Событие: содержимое панели изменилось (после навигации/обновления).</summary>
     public event Action? Changed;
 
-    /// <summary>Переход в каталог (проверяет существование).</summary>
+    /// <summary>Переход в каталог или архив (архивы отображаются как каталоги).</summary>
     /// <exception cref="DirectoryNotFoundException">Каталог не существует.</exception>
     public void NavigateTo(string path)
     {
+        // Путь к архиву — открываем его содержимое
+        if (ArchivePath.IsArchive(path))
+        {
+            _history.Navigate(path);
+            SelectedPaths.Clear();
+            Refresh();
+            return;
+        }
         var full = Path.GetFullPath(path);
         if (!_fs.IsDirectory(full))
             throw new DirectoryNotFoundException($"Каталог не найден: {full}");
@@ -49,13 +62,14 @@ public sealed class PanelModel
         Refresh();
     }
 
-    /// <summary>Есть ли у текущего каталога родитель (не корень диска).</summary>
+    /// <summary>Есть ли у текущего каталога/архива родитель.</summary>
     public bool HasParentDirectory
     {
         get
         {
             try
             {
+                if (ArchivePath.IsArchive(CurrentPath)) return true;
                 var full = Path.GetFullPath(CurrentPath);
                 var root = Path.GetPathRoot(full);
                 return root is not null && full.Length > root.Length;
@@ -65,9 +79,18 @@ public sealed class PanelModel
         }
     }
 
-    /// <summary>Переход в родительский каталог; у корня — к списку дисков.</summary>
+    /// <summary>Переход в родительский каталог; у корня — к списку дисков;
+    /// из архива — в каталог, содержащий архив.</summary>
     public void GoUp()
     {
+        // Из архива — в каталог с архивом
+        if (ArchivePath.IsArchive(CurrentPath))
+        {
+            var archiveFile = ArchivePath.GetArchiveFile(CurrentPath)!;
+            var dir = Path.GetDirectoryName(archiveFile);
+            if (dir is not null) NavigateTo(dir);
+            return;
+        }
         var parent = Path.GetDirectoryName(CurrentPath);
         if (parent is not null)
         {
@@ -100,13 +123,62 @@ public sealed class PanelModel
         return true;
     }
 
-    /// <summary>Повторное чтение текущего каталога (после внешних изменений).</summary>
+    /// <summary>Повторное чтение текущего каталога или архива.</summary>
     public void Refresh()
     {
-        Entries = _fs.ListDirectory(CurrentPath, new DirectoryListOptions(ShowHidden, FilterMask));
+        Entries = ArchivePath.IsArchive(CurrentPath)
+            ? ListArchive(CurrentPath)
+            : _fs.ListDirectory(CurrentPath, new DirectoryListOptions(ShowHidden, FilterMask));
         // Убираем из выбора элементы, которых больше нет
         SelectedPaths.RemoveWhere(p => !Entries.Any(e => e.FullPath == p));
         Changed?.Invoke();
+    }
+
+    /// <summary>Списывает содержимое архива как элементы панели.</summary>
+    private IReadOnlyList<FileEntry> ListArchive(string archivePath)
+    {
+        var archiveFile = ArchivePath.GetArchiveFile(archivePath)!;
+        IReadOnlyList<ArchiveEntry> items;
+        try
+        {
+            items = _archives.List(archiveFile);
+        }
+        catch (Exception ex)
+        {
+            // Повреждённый архив — показываем пустую панель с ошибкой в логе
+            System.Diagnostics.Debug.WriteLine($"Ошибка чтения архива: {ex.Message}");
+            return [FileEntry.ParentEntry];
+        }
+
+        var result = new List<FileEntry> { FileEntry.ParentEntry };
+        foreach (var item in items)
+        {
+            // Пропускаем вложенные пути: показываем только верхний уровень
+            var name = item.Name.Replace('/', Path.DirectorySeparatorChar);
+            var slash = name.LastIndexOfAny([Path.DirectorySeparatorChar, '/']);
+            if (slash >= 0)
+            {
+                var topName = name[..(slash + 1)].TrimEnd(Path.DirectorySeparatorChar);
+                if (result.All(e => e.Name != topName))
+                    result.Add(new FileEntry
+                    {
+                        FullPath = archivePath + "/" + topName,
+                        Name = topName,
+                        IsDirectory = true,
+                        Modified = item.Modified.LocalDateTime,
+                    });
+                continue;
+            }
+            result.Add(new FileEntry
+            {
+                FullPath = archivePath + "/" + name,
+                Name = name,
+                IsDirectory = item.IsDirectory,
+                Size = item.Size,
+                Modified = item.Modified.LocalDateTime,
+            });
+        }
+        return result;
     }
 
     /// <summary>Выделить всё.</summary>

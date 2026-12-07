@@ -42,7 +42,7 @@ fm.sln
 
 План модернизации по анализу документации Total Commander и Midnight Commander:
 
-- Этап 7 — Архивы как папки (planned)
+- Этап 7 — Архивы как папки ✔ (zip/gz/tar, 162 теста)
 - Этап 8 — Дерево каталогов + Hotlist (planned)
 - Этап 9 — Синхронизация каталогов + diff (planned)
 - Этап 10 — Поиск 2.0 (planned)

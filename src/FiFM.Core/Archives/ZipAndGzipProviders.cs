@@ -1,0 +1,152 @@
+using System.IO.Compression;
+
+namespace FiFM.Core.Archives;
+
+/// <summary>
+/// Поставщик для ZIP-архивов (System.IO.Compression).
+/// Каталоги внутри архива represented как записи с именем, оканчивающимся на '/'.
+/// </summary>
+public sealed class ZipArchiveProvider : IArchiveProvider
+{
+    /// <inheritdoc/>
+    public string Format => ArchivePath.ZipScheme;
+
+    /// <inheritdoc/>
+    public bool CanOpen(string archiveFile) =>
+        System.IO.Path.GetExtension(archiveFile).Equals(".zip", StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ArchiveEntry> List(string archiveFile)
+    {
+        using var zip = OpenZip(archiveFile);
+        var result = new List<ArchiveEntry>();
+        foreach (var entry in zip.Entries)
+        {
+            bool isDir = entry.FullName.EndsWith('/');
+            result.Add(new ArchiveEntry(
+                entry.FullName,
+                isDir,
+                entry.Length,
+                entry.CompressedLength,
+                entry.LastWriteTime != default
+                    ? entry.LastWriteTime
+                    : DateTimeOffset.UnixEpoch));
+        }
+        return result;
+    }
+
+    /// <inheritdoc/>
+    public Stream OpenEntry(string archiveFile, string entryName)
+    {
+        var zip = OpenZip(archiveFile);
+        try
+        {
+            var entry = zip.GetEntry(entryName)
+                ?? throw new FileNotFoundException($"Запись не найдена: {entryName}", entryName);
+            if (entry.Length == 0 && entry.FullName.EndsWith('/'))
+                throw new InvalidOperationException($"«{entryName}» — каталог, а не файл.");
+            return entry.Open();
+        }
+        catch
+        {
+            zip.Dispose();
+            throw;
+        }
+    }
+
+    /// <inheritdoc/>
+    public int Extract(string archiveFile, string entryName, string destinationDir, bool overwrite)
+    {
+        var count = 0;
+        using var zip = OpenZip(archiveFile);
+        foreach (var entry in zip.Entries)
+        {
+            if (!MatchesEntry(entry.FullName, entryName)) continue;
+
+            if (entry.FullName.EndsWith('/'))
+            {
+                // Извлечение каталога — создаём структуру каталогов
+                System.IO.Directory.CreateDirectory(
+                    System.IO.Path.Combine(destinationDir, entry.FullName));
+                continue;
+            }
+
+            var target = System.IO.Path.Combine(destinationDir, entry.FullName);
+            if (System.IO.File.Exists(target) && !overwrite) continue;
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
+            entry.ExtractToFile(target, overwrite);
+            count++;
+        }
+        return count;
+    }
+
+    /// <summary>Сопоставляет запись архива с запрошенным именем (учитывает вложенные пути).</summary>
+    private static bool MatchesEntry(string fullName, string entryName)
+    {
+        var a = fullName.TrimEnd('/').Replace('\\', '/');
+        var b = entryName.TrimEnd('/').Replace('\\', '/');
+        return a.Equals(b, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Открывает ZIP-архив для чтения.</summary>
+    private static ZipArchive OpenZip(string archiveFile) =>
+        new(System.IO.File.OpenRead(archiveFile), ZipArchiveMode.Read, leaveOpen: false);
+}
+
+/// <summary>
+/// Поставщик для gzip-файлов (однофайловое сжатие, стиль *.gz / *.tgz).
+/// Содержит ровно один «файл» — распакованное содержимое.
+/// </summary>
+public sealed class GzipArchiveProvider : IArchiveProvider
+{
+    /// <inheritdoc/>
+    public string Format => ArchivePath.GzScheme;
+
+    /// <inheritdoc/>
+    public bool CanOpen(string archiveFile) =>
+        System.IO.Path.GetExtension(archiveFile).Equals(".gz", StringComparison.OrdinalIgnoreCase);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ArchiveEntry> List(string archiveFile)
+    {
+        var info = new System.IO.FileInfo(archiveFile);
+        // Имя распакованного файла: убираем окончание .gz
+        var name = info.Name.EndsWith(".gz", StringComparison.OrdinalIgnoreCase)
+            ? info.Name[..^3]
+            : info.Name;
+        return
+        [
+            new ArchiveEntry(
+                name,
+                false,
+                // Точный размер неизвестен без распаковки — указываем размер архива
+                info.Length,
+                info.Length,
+                new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero)),
+        ];
+    }
+
+    /// <inheritdoc/>
+    public Stream OpenEntry(string archiveFile, string entryName) =>
+        new GZipStream(
+            System.IO.File.OpenRead(archiveFile),
+            CompressionMode.Decompress,
+            leaveOpen: false);
+
+    /// <inheritdoc/>
+    public int Extract(string archiveFile, string entryName, string destinationDir, bool overwrite)
+    {
+        var info = new System.IO.FileInfo(archiveFile);
+        var name = info.Name.EndsWith(".gz", StringComparison.OrdinalIgnoreCase)
+            ? info.Name[..^3]
+            : info.Name;
+        var target = System.IO.Path.Combine(destinationDir, name);
+        if (System.IO.File.Exists(target) && !overwrite) return 0;
+        System.IO.Directory.CreateDirectory(destinationDir);
+        using var input = System.IO.File.OpenRead(archiveFile);
+        using var gzip = new GZipStream(input, CompressionMode.Decompress);
+        using var output = System.IO.File.Create(target);
+        gzip.CopyTo(output);
+        return 1;
+    }
+}

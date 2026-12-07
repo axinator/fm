@@ -104,8 +104,18 @@ public sealed class PanelViewModel : INotifyPropertyChanged
         var size = sel > 0
             ? $"; выбрано: {_model.GetSelectionSize()} ({FileEntry.FormatSize(_model.GetSelectionSize())})"
             : string.Empty;
-        StatusText = $"{_model.Entries.Count} элементов{size}; свободно: " +
-                     FileEntry.FormatSize(_fs.GetFreeSpace(_model.CurrentPath));
+        // Для архивов свободное место не показываем (путь виртуальный)
+        var free = FiFM.Core.Archives.ArchivePath.IsArchive(_model.CurrentPath)
+            ? string.Empty
+            : "; свободно: " + SafeFreeSpace(_model.CurrentPath);
+        StatusText = $"{_model.Entries.Count} элементов{size}{free}";
+    }
+
+    /// <summary>Свободное место по пути; при ошибке — пустая строка.</summary>
+    private string SafeFreeSpace(string path)
+    {
+        try { return FileEntry.FormatSize(_fs.GetFreeSpace(path)); }
+        catch (Exception) { return "н/д"; }
     }
 
     /// <inheritdoc />

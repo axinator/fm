@@ -29,6 +29,7 @@ public sealed class MainViewModel
     private readonly FileOperations _ops;
     private readonly LauncherService _launcher;
     private readonly DriveService _drives;
+    private readonly FiFM.Core.Archives.ArchiveService _archives = new();
     private readonly PanelViewModel _left;
     private readonly PanelViewModel _right;
 
@@ -39,6 +40,9 @@ public sealed class MainViewModel
     public AppConfig Config { get; }
     /// <summary>Курсор мыши находится в левой или правой панели.</summary>
     public bool CursorInLeftPanel { get; set; } = true;
+
+    /// <summary>Активная панель находится внутри архива (операции над ФС недоступны).</summary>
+    private bool InArchive => FiFM.Core.Archives.ArchivePath.IsArchive(Active.Model.CurrentPath);
 
     /// <summary>Внутренний буфер обмена (Ctrl+C/X/V в стиле TC).</summary>
     public InternalClipboard Clipboard { get; } = new();
@@ -55,8 +59,8 @@ public sealed class MainViewModel
         Config = config ?? configStore?.Load() ?? new AppConfig();
 
         // Восстанавливаем каталог панели из конфигурации, если он существует
-        _left = new PanelViewModel(fs, new PanelModel(fs, ResolvePath(Config.Left.Path, leftPath)));
-        _right = new PanelViewModel(fs, new PanelModel(fs, ResolvePath(Config.Right.Path, rightPath)));
+        _left = new PanelViewModel(fs, new PanelModel(fs, ResolvePath(Config.Left.Path, leftPath), _archives));
+        _right = new PanelViewModel(fs, new PanelModel(fs, ResolvePath(Config.Right.Path, rightPath), _archives));
 
         // Восстанавливаем сортировку и показ скрытых файлов
         _left.SortColumn = Config.Left.SortColumn;
@@ -203,6 +207,7 @@ public sealed class MainViewModel
     /// <summary>Создать каталог (F7).</summary>
     public ICommand NewFolderCommand => new RelayCommand(async () =>
     {
+        if (InArchive) { Active.StatusText = "Создание каталогов внутри архива недоступно"; return; }
         var name = await UiHelpers.AskText("Новый каталог", "Имя нового каталога:");
         if (string.IsNullOrWhiteSpace(name)) return;
         var result = _ops.CreateDirectory(Active.CurrentPath, name);
@@ -213,6 +218,7 @@ public sealed class MainViewModel
     /// <summary>Создать пустой файл (Ctrl+N).</summary>
     public ICommand NewFileCommand => new RelayCommand(async () =>
     {
+        if (InArchive) { Active.StatusText = "Создание файлов внутри архива недоступно"; return; }
         var name = await UiHelpers.AskText("Новый файл", "Имя нового файла:");
         if (string.IsNullOrWhiteSpace(name)) return;
         var result = _ops.CreateFile(Active.CurrentPath, name);
@@ -225,6 +231,7 @@ public sealed class MainViewModel
     {
         var entry = GetSingleSelected();
         if (entry is null) return;
+        if (InArchive) { Active.StatusText = "Переименование внутри архива недоступно"; return; }
         var name = await UiHelpers.AskText("Переименование", "Новое имя:", entry.Name);
         if (string.IsNullOrWhiteSpace(name) || name == entry.Name) return;
         var result = _ops.Rename(entry.FullPath, name);
@@ -237,6 +244,7 @@ public sealed class MainViewModel
     {
         var items = Active.Model.Entries.Where(e => Active.Model.SelectedPaths.Contains(e.FullPath)).ToList();
         if (items.Count == 0) return;
+        if (InArchive) { Active.StatusText = "Удаление внутри архива недоступно"; return; }
         if (Config.ConfirmDelete)
         {
             var confirm = await UiHelpers.Confirm("Подтверждение удаления",
@@ -342,7 +350,9 @@ public sealed class MainViewModel
     /// <summary>Следующий диск (Ctrl+PgDn).</summary>
     public ICommand NextDriveCommand => new RelayCommand(() => SwitchDrive(1));
 
-    /// <summary>Открывает выбранный элемент: «..»/каталог — навигация, файл — запуск.</summary>
+    /// <summary>Открывает выбранный элемент: «..»/каталог — навигация,
+    /// архив — запрос (как папку или внешней программой), файл — запуск.
+    /// Файл внутри архива — извлечение во временный каталог и запуск.</summary>
     public void OpenEntry(FileEntry entry)
     {
         if (entry.IsParent)
@@ -353,11 +363,71 @@ public sealed class MainViewModel
         {
             SafeNavigate(() => Active.Model.NavigateTo(entry.FullPath));
         }
+        else if (FiFM.Core.Archives.ArchivePath.IsArchive(Active.Model.CurrentPath))
+        {
+            // Файл внутри архива: извлекаем во временный каталог и запускаем
+            OpenEntryFromArchive(entry);
+        }
+        else if (_archives.IsSupportedArchive(entry.FullPath))
+        {
+            // Архив на диске: спрашиваем, как открыть (стиль TC/MC)
+            OpenArchiveDialog(entry);
+        }
         else
         {
             _launcher.OpenFile(entry.FullPath);
         }
         UpdateAll();
+    }
+
+    /// <summary>Диалог открытия архива: как папку или внешней программой.</summary>
+    private async void OpenArchiveDialog(FileEntry entry)
+    {
+        var answer = await UiHelpers.AskChoice(
+            "Архив",
+            $"«{entry.Name}» — архив. Как открыть?",
+            "Открыть как папку", "Открыть внешней программой", "Отмена");
+        switch (answer)
+        {
+            case 0:
+                SafeNavigate(() => Active.Model.NavigateTo(
+                    FiFM.Core.Archives.ArchivePath.IsArchive(entry.FullPath)
+                        ? entry.FullPath
+                        : DetectArchiveScheme(entry.FullPath)));
+                break;
+            case 1:
+                _launcher.OpenFile(entry.FullPath);
+                break;
+        }
+        UpdateAll();
+    }
+
+    /// <summary>Определяет схему пути архива по расширению.</summary>
+    private static string DetectArchiveScheme(string archiveFile)
+    {
+        var ext = System.IO.Path.GetExtension(archiveFile).ToLowerInvariant();
+        if (ext == ".gz") return FiFM.Core.Archives.ArchivePath.Gz(archiveFile);
+        return FiFM.Core.Archives.ArchivePath.Zip(archiveFile);
+    }
+
+    /// <summary>Извлекает файл из архива во временный каталог и открывает его.</summary>
+    private void OpenEntryFromArchive(FileEntry entry)
+    {
+        try
+        {
+            var archivePath = Active.Model.CurrentPath;
+            var archiveFile = FiFM.Core.Archives.ArchivePath.GetArchiveFile(archivePath)!;
+            var entryName = entry.FullPath[(archivePath.Length + 1)..];
+            var tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fifm_extract");
+            Directory.CreateDirectory(tempDir);
+            var target = System.IO.Path.Combine(tempDir, entry.Name);
+            _archives.Extract(archiveFile, entryName, tempDir, overwrite: true);
+            if (File.Exists(target)) _launcher.OpenFile(target);
+        }
+        catch (Exception ex)
+        {
+            Active.StatusText = "Ошибка извлечения: " + ex.Message;
+        }
     }
 
     /// <summary>Выделить всё (Ctrl+A).</summary>

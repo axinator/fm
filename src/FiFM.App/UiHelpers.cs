@@ -76,6 +76,31 @@ public static class UiHelpers
     }
 
     /// <summary>
+    /// Диалог выбора из нескольких вариантов; возвращает индекс выбранного
+    /// варианта или -1 при отмене/закрытии.
+    /// </summary>
+    public static async Task<int> AskChoice(string title, string prompt, params string[] options)
+    {
+        var (dialog, _) = CreateShell(title);
+        var buttons = new List<Button>();
+        for (int i = 0; i < options.Length; i++)
+        {
+            var index = i;
+            var button = new Button { Content = options[i], MinWidth = 120, IsDefault = i == 0 };
+            button.Click += (_, _) => dialog.Close(index);
+            buttons.Add(button);
+        }
+        var cancel = new Button { Content = "Отмена", MinWidth = 120, IsCancel = true };
+        cancel.Click += (_, _) => dialog.Close(-1);
+        buttons.Add(cancel);
+        dialog.Content = Body(
+            new TextBlock { Text = prompt, TextWrapping = TextWrapping.Wrap, MaxWidth = 440 },
+            Buttons(buttons.ToArray()));
+        var result = await ShowModal<int>(dialog);
+        return result;
+    }
+
+    /// <summary>
     /// Просмотрщик текстовых файлов (F3): показывает содержимое в режиме только чтение.
     /// Файлы больше 256 КБ отображаются урезанными.
     /// </summary>
