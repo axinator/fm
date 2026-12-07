@@ -32,6 +32,9 @@ public sealed class SftpFileSystem : IFileSystem, IDisposable
     }
 
     /// <inheritdoc/>
+    public bool SupportsPosixPaths => true;
+
+    /// <inheritdoc/>
     public IReadOnlyList<string> GetRoots() => ["/"];
 
     /// <inheritdoc/>

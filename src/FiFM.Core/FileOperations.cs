@@ -39,7 +39,7 @@ public sealed class FileOperations
     /// <summary>Создать каталог. Возвращает результат с описанием ошибки при неудаче.</summary>
     public OperationResult CreateDirectory(string path, string name)
     {
-        var full = Path.Combine(path, name);
+        var full = Combine(_fs, path, name);
         if (_fs.Exists(full))
             return OperationResult.Fail(0, [$"«{name}» уже существует"]);
         try
@@ -56,7 +56,7 @@ public sealed class FileOperations
     /// <summary>Создать пустой файл.</summary>
     public OperationResult CreateFile(string path, string name)
     {
-        var full = Path.Combine(path, name);
+        var full = Combine(_fs, path, name);
         try
         {
             return _fs.CreateFile(full)
@@ -72,15 +72,15 @@ public sealed class FileOperations
     /// <summary>Переименовать файл или каталог в текущем каталоге.</summary>
     public OperationResult Rename(string path, string newName)
     {
-        var dir = Path.GetDirectoryName(path)!;
-        var dest = Path.Combine(dir, newName);
+        var dir = GetParentDir(path);
+        var dest = Combine(_fs, dir, newName);
         if (string.Equals(path, dest, StringComparison.Ordinal))
             return OperationResult.Ok(0); // имя не изменилось — no-op
         if (_fs.Exists(dest))
             return OperationResult.Fail(0, [$"«{newName}» уже существует"]);
         try
         {
-            Directory.Move(path, dest);
+            _fs.Move(path, dest);
             return OperationResult.Ok(1);
         }
         catch (Exception ex)
@@ -127,11 +127,85 @@ public sealed class FileOperations
         bool overwrite, Action<FileOperationProgress>? progress = null)
         => Transfer(items, destDir, overwrite, move: true, progress);
 
+    /// <summary>
+    /// Перенос между разными файловыми системами (локальная ↔ удалённая):
+    /// копирование через <paramref name="destFs"/> с последующим удалением источника
+    /// через <paramref name="sourceFs"/>. Возвращает результат с ошибками по элементам.
+    /// </summary>
+    public OperationResult TransferCross(IReadOnlyList<FileEntry> items, IFileSystem sourceFs,
+        IFileSystem destFs, string destDir, bool overwrite, bool deleteSource,
+        Action<FileOperationProgress>? progress = null)
+    {
+        if (!destFs.IsDirectory(destDir))
+            return OperationResult.Fail(0, [$"Целевой каталог не найден: {destDir}"]);
+
+        var errors = new List<string>();
+        int done = 0;
+        for (int i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            progress?.Invoke(new FileOperationProgress(i, items.Count, item.Name));
+            var dest = Combine(destFs, destDir, item.Name);
+            try
+            {
+                if (item.IsDirectory)
+                {
+                    // Каталог: рекурсивно перечитываем источник и пишем через destFs
+                    if (!destFs.Exists(dest)) destFs.CreateDirectory(dest);
+                    CopyCrossDirectory(sourceFs, destFs, item.FullPath, dest, overwrite);
+                    if (deleteSource) sourceFs.DeleteDirectory(item.FullPath);
+                }
+                else
+                {
+                    // Файл: читаем байты через sourceFs, пишем через destFs
+                    // (пути разных ФС несовместимы, поэтому без CopyFile)
+                    var data = sourceFs.ReadAllBytes(item.FullPath);
+                    if (!overwrite && destFs.Exists(dest))
+                        throw new IOException($"Файл уже существует: {dest}");
+                    destFs.WriteAllBytes(dest, data);
+                    if (deleteSource) sourceFs.DeleteFile(item.FullPath);
+                }
+                done++;
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"{item.Name}: {ex.Message}");
+            }
+        }
+        progress?.Invoke(new FileOperationProgress(items.Count, items.Count, string.Empty));
+        return errors.Count == 0 ? OperationResult.Ok(done) : OperationResult.Fail(done, errors);
+    }
+
+    /// <summary>Рекурсивное копирование каталога между разными файловыми системами.</summary>
+    private void CopyCrossDirectory(IFileSystem sourceFs, IFileSystem destFs,
+        string sourceDir, string destDir, bool overwrite)
+    {
+        foreach (var entry in sourceFs.ListDirectory(sourceDir, new DirectoryListOptions(true)))
+        {
+            var dest = Combine(destFs, destDir, entry.Name);
+            if (entry.IsDirectory)
+            {
+                if (!destFs.Exists(dest)) destFs.CreateDirectory(dest);
+                CopyCrossDirectory(sourceFs, destFs, entry.FullPath, dest, overwrite);
+            }
+            else
+            {
+                var data = sourceFs.ReadAllBytes(entry.FullPath);
+                if (!overwrite && destFs.Exists(dest)) continue;
+                destFs.WriteAllBytes(dest, data);
+            }
+        }
+    }
+
     /// <summary>Общая реализация копирования/перемещения с прогрессом.</summary>
     private OperationResult Transfer(IReadOnlyList<FileEntry> items, string destDir,
         bool overwrite, bool move, Action<FileOperationProgress>? progress)
     {
-        if (!Path.IsPathRooted(destDir) || !_fs.IsDirectory(destDir))
+        // У удалённых ФС (FTP/SFTP) пути posix-абсолютные, проверка через саму ФС
+        var destOk = _fs.SupportsPosixPaths
+            ? destDir.StartsWith('/', StringComparison.Ordinal)
+            : Path.IsPathRooted(destDir);
+        if (!destOk || !_fs.IsDirectory(destDir))
             return OperationResult.Fail(0, [$"Целевой каталог не найден: {destDir}"]);
 
         var errors = new List<string>();
@@ -141,10 +215,11 @@ public sealed class FileOperations
         {
             var item = items[i];
             progress?.Invoke(new FileOperationProgress(i, items.Count, item.Name));
-            var dest = Path.Combine(destDir, item.Name);
+            var dest = Combine(_fs, destDir, item.Name);
 
             // Защита от копирования элемента внутрь самого себя
-            if (dest.StartsWith(item.FullPath + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            if (dest.StartsWith(item.FullPath + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                dest.StartsWith(item.FullPath + '/', StringComparison.Ordinal))
             {
                 errors.Add($"{item.Name}: нельзя поместить в самого себя");
                 continue;
@@ -159,11 +234,10 @@ public sealed class FileOperations
                 }
                 else if (move)
                 {
-                    // Directory.Move работает и для файлов, и для каталогов;
-                    // при неудаче (разные тома) — копирование с удалением источника
+                    // Быстрый rename; при неудаче (разные тома) — копирование с удалением
                     try
                     {
-                        Directory.Move(item.FullPath, dest);
+                        _fs.Move(item.FullPath, dest);
                     }
                     catch (IOException)
                     {
@@ -188,12 +262,27 @@ public sealed class FileOperations
         return errors.Count == 0 ? OperationResult.Ok(done) : OperationResult.Fail(done, errors);
     }
 
+    /// <summary>Соединяет каталог и имя; для POSIX-ФС (FTP/SFTP) — через «/».</summary>
+    private static string Combine(IFileSystem fs, string dir, string name)
+        => fs.SupportsPosixPaths
+            ? (dir.EndsWith('/', StringComparison.Ordinal) ? dir + name : dir + "/" + name)
+            : Path.Combine(dir, name);
+
+    /// <summary>Родительский каталог пути (POSIX-совместимо для удалённых ФС).</summary>
+    private static string GetParentDir(string path)
+    {
+        var trimmed = path.TrimEnd('/', '\\');
+        var idx = trimmed.LastIndexOfAny(['/', '\\']);
+        if (idx <= 0) return "/";
+        return trimmed[..idx];
+    }
+
     /// <summary>Перемещение каталога: сначала пробуем rename, при неудаче — copy+delete.</summary>
     private void MoveDirectory(string source, string dest, bool overwrite)
     {
         try
         {
-            Directory.Move(source, dest);
+            _fs.Move(source, dest);
             return;
         }
         catch (IOException)

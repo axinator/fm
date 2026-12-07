@@ -12,13 +12,12 @@ namespace FiFM.App;
 public sealed class PanelViewModel : INotifyPropertyChanged
 {
     private readonly PanelModel _model;
-    private readonly IFileSystem _fs;
     private string _statusText = string.Empty;
 
     public PanelViewModel(IFileSystem fs, PanelModel model)
     {
-        _fs = fs;
         _model = model;
+        Operations = new FileOperations(fs);
         _model.Changed += () => Refresh();
         Items.Clear();
         Refresh();
@@ -87,6 +86,12 @@ public sealed class PanelViewModel : INotifyPropertyChanged
     /// <summary>Модель панели (доступ для операций).</summary>
     public PanelModel Model => _model;
 
+    /// <summary>Файловая система панели (для операций и диалогов: может быть удалённой).</summary>
+    public IFileSystem FileSystem => _model.FileSystem;
+
+    /// <summary>Файловые операции этой панели (используют её файловую систему).</summary>
+    public FileOperations Operations { get; }
+
     /// <summary>
     /// Перечитывает каталог и обновляет ObservableCollection (с сортировкой и «..»).
     /// </summary>
@@ -114,7 +119,7 @@ public sealed class PanelViewModel : INotifyPropertyChanged
     /// <summary>Свободное место по пути; при ошибке — пустая строка.</summary>
     private string SafeFreeSpace(string path)
     {
-        try { return FileEntry.FormatSize(_fs.GetFreeSpace(path)); }
+        try { return FileEntry.FormatSize(Model.FileSystem.GetFreeSpace(path)); }
         catch (Exception) { return "н/д"; }
     }
 

@@ -29,6 +29,35 @@ public sealed class PanelConfig
     public bool SortDescending { get; set; }
 }
 
+/// <summary>Сохранённые параметры подключения к удалённой ФС (без пароля).</summary>
+public sealed class RemoteFsConfig
+{
+    /// <summary>Протокол подключения (Ftp/Ftps/Sftp).</summary>
+    public Remote.FsProtocol Protocol { get; set; } = Remote.FsProtocol.Ftp;
+
+    /// <summary>Хост сервера.</summary>
+    public string Host { get; set; } = string.Empty;
+
+    /// <summary>Порт (0 — стандартный для протокола).</summary>
+    public int Port { get; set; }
+
+    /// <summary>Начальный каталог на сервере.</summary>
+    public string Path { get; set; } = "/";
+
+    /// <summary>Имя пользователя.</summary>
+    public string User { get; set; } = "anonymous";
+
+    /// <summary>Полная копия конфигурации (пароль не сохраняется на диск).</summary>
+    public RemoteFsConfig Clone() => new()
+    {
+        Protocol = Protocol,
+        Host = Host,
+        Port = Port,
+        Path = Path,
+        User = User,
+    };
+}
+
 /// <summary>
 /// Пользовательская конфигурация приложения.
 /// Сохраняется между запусками в JSON-файл (см. <see cref="JsonConfigStore"/>).
@@ -64,6 +93,9 @@ public sealed class AppConfig
 
     /// <summary>Индекс активной вкладки при следующем запуске.</summary>
     public int ActiveTabIndex { get; set; }
+
+    /// <summary>Сохранённые подключения к удалённым ФС (пароль не сохраняется).</summary>
+    public List<RemoteFsConfig> RemoteConnections { get; set; } = [];
     /// <summary>Глубокая копия конфигурации (для редактирования в диалоге).</summary>
     public AppConfig Clone() => new()
     {
@@ -87,6 +119,7 @@ public sealed class AppConfig
         HotlistJson = HotlistJson,
         Tabs = Tabs.Select(t => t.Clone()).ToList(),
         ActiveTabIndex = ActiveTabIndex,
+        RemoteConnections = RemoteConnections.Select(r => r.Clone()).ToList(),
     };
 }
 

@@ -38,6 +38,9 @@ public sealed class FtpFileSystem : IFileSystem, IDisposable
     }
 
     /// <inheritdoc/>
+    public bool SupportsPosixPaths => true;
+
+    /// <inheritdoc/>
     public IReadOnlyList<string> GetRoots() => ["/"];
 
     /// <inheritdoc/>

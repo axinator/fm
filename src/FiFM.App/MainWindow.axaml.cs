@@ -74,6 +74,7 @@ public partial class MainWindow : Window
         _vm.OpenDiffDialog = ShowDiffDialog;
         _vm.OpenViewerDialog = ShowViewerDialog;
         _vm.OpenEditorDialog = ShowEditorDialog;
+        _vm.OpenConnectDialog = ShowConnectDialog;
 
         // Применяем сохранённую тему оформления при старте
         ThemeHelper.Apply(_vm.Config.Theme);
@@ -264,20 +265,50 @@ public partial class MainWindow : Window
     /// <summary>Связывает ViewModel панели с её элементами управления.</summary>
     private void HookPanel(PanelViewModel vm, ListBox list, TextBox pathBox, TextBox filterBox, CheckBox hidden)
     {
+        // Обработчики добавляются повторно безопасно: после замены панели
+        // (подключение к FTP/SFTP) HookPanel вызывается заново для той же пары
+        // элементов управления — новые замыкания ссылаются на новую ViewModel.
+        RehookBindings(vm, list, pathBox, filterBox, hidden);
+
+        // События ввода добавляются один раз (при первом вызове)
+        if (_hookedLists.Contains(list)) return;
+        _hookedLists.Add(list);
+        HookPanelEvents(vm, list, pathBox, filterBox, hidden);
+    }
+
+    // Списки, для которых уже добавлены обработчики ввода (однократно)
+    private readonly HashSet<ListBox> _hookedLists = [];
+
+    // Списки, для которых уже зарегистрирован приём drag&drop
+    private readonly HashSet<ListBox> _allowDropLists = [];
+
+    /// <summary>Обновляет привязки данных панели к элементам управления (без обработчиков).</summary>
+    private static void RehookBindings(PanelViewModel vm, ListBox list, TextBox pathBox,
+        TextBox filterBox, CheckBox hidden)
+    {
         list.ItemsSource = vm.Items;
         pathBox.Text = vm.CurrentPath;
         filterBox.Text = vm.FilterMask ?? "";
         hidden.IsChecked = vm.ShowHidden;
+    }
+
+    /// <summary>Добавляет обработчики ввода панели (однократная привязка).</summary>
+    private void HookPanelEvents(PanelViewModel vm, ListBox list, TextBox pathBox,
+        TextBox filterBox, CheckBox hidden)
+    {
+        // Панель резолвится динамически (_vm.Left/_vm.Right): после замены
+        // панели при подключении к FTP/SFTP обработчики работают с новой ViewModel.
+        PanelViewModel Resolve() => ReferenceEquals(list, LeftList) ? _vm.Left : _vm.Right;
 
         // Фильтр и скрытые файлы: обновление по изменению текста/флажка
         filterBox.TextChanged += (_, _) =>
         {
-            vm.FilterMask = filterBox.Text;
+            Resolve().FilterMask = filterBox.Text;
             _vm.UpdateAll();
         };
         hidden.IsCheckedChanged += (_, _) =>
         {
-            vm.ShowHidden = hidden.IsChecked == true;
+            Resolve().ShowHidden = hidden.IsChecked == true;
             _vm.UpdateAll();
         };
 
@@ -287,8 +318,12 @@ public partial class MainWindow : Window
         // Перетаскивание элементов между панелями (стиль TC/MC)
         list.PointerMoved += OnListPointerMoved;
         list.PointerReleased += OnListPointerReleased;
-        DragDrop.AddDropHandler(list, OnPanelDragDrop);
-        DragDrop.SetAllowDrop(list, true); // панель принимает перенос
+        if (!_allowDropLists.Contains(list))
+        {
+            _allowDropLists.Add(list);
+            DragDrop.AddDropHandler(list, OnPanelDragDrop);
+            DragDrop.SetAllowDrop(list, true); // панель принимает перенос
+        }
         // Активная панель — та, куда пользователь кликнул или где фокус
         // (иначе F5/F6/Ctrl+C/V работают всегда в левую панель — баг)
         list.GotFocus += (_, _) => SetActivePanel(list);
@@ -836,10 +871,42 @@ public partial class MainWindow : Window
     /// <summary>Редактор файла (F4): правка текста с сохранением по Ctrl+S.</summary>
     private async void ShowEditorDialog(string path)
     {
-        var dialog = new EditorDialog(_fs, path);
+        // ФС активной панели: редактор работает и с удалёнными панелями (FTP/SFTP)
+        var dialog = new EditorDialog(_vm.Active.FileSystem, path);
         await dialog.ShowDialog(this);
         // После закрытия редактора обновляем панель (мог измениться размер файла)
         _vm.RefreshCommand.Execute(null);
+    }
+
+    /// <summary>
+    /// Диалог подключения к серверу (Ctrl+F8): подключает выбранную панель
+    /// к удалённой ФС (FTP/FTPS/SFTP) и перестраивает UI под новую панель.
+    /// </summary>
+    private async void ShowConnectDialog()
+    {
+        var toLeft = _vm.CursorInLeftPanel; // панель под курсором — цель подключения
+        var dialog = new ConnectDialog(_vm.Config.RemoteConnections);
+        await dialog.ShowDialog(this);
+        if (dialog.Connection is not { } connection) return;
+        try
+        {
+            _vm.ConnectRemote(connection, dialog.ToLeftPanel);
+        }
+        catch (Exception ex)
+        {
+            _vm.Active.StatusText = "Ошибка подключения: " + ex.Message;
+            return;
+        }
+
+        // Панель заменена: обновляем привязки списка и полей ввода
+        HookPanel(dialog.ToLeftPanel ? _vm.Left : _vm.Right,
+            dialog.ToLeftPanel ? LeftList : RightList,
+            dialog.ToLeftPanel ? LeftPathBox : RightPathBox,
+            dialog.ToLeftPanel ? LeftFilterBox : RightFilterBox,
+            dialog.ToLeftPanel ? LeftHiddenCheck : RightHiddenCheck);
+        SyncUiInputs();
+        _vm.UpdateAll();
+        SyncSelectionFromUi();
     }
 
     /// <summary>Обработчик пункта меню «Выход» (конфигурация сохранится в Closing).</summary>

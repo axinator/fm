@@ -6,6 +6,12 @@ namespace FiFM.Core;
 /// </summary>
 public interface IFileSystem
 {
+    /// <summary>
+    /// true — пути трактуются как POSIX-пути сервера (FTP/SFTP, корень «/»);
+    /// false — как локальные пути ОС (Windows/Unix), с нормализацией GetFullPath.
+    /// </summary>
+    bool SupportsPosixPaths => false;
+
     /// <summary>Список корней (дисков Windows / точек монтирования Linux).</summary>
     IReadOnlyList<string> GetRoots();
 

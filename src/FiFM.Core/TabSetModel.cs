@@ -44,8 +44,8 @@ public sealed class PanelTab
 /// </summary>
 public sealed class TabSetModel
 {
-    private readonly PanelModel _left;
-    private readonly PanelModel _right;
+    private PanelModel _left;
+    private PanelModel _right;
 
     /// <summary>Вкладки набора (порядок соответствует порядку на панели вкладок).</summary>
     public List<PanelTab> Tabs { get; } = [];
@@ -66,6 +66,18 @@ public sealed class TabSetModel
 
     /// <summary>Активная вкладка.</summary>
     public PanelTab Active => Tabs[ActiveIndex];
+
+    /// <summary>
+    /// Заменяет панель (левую или правую) новой моделью PanelModel —
+    /// используется при подключении к удалённой ФС (FTP/SFTP).
+    /// Текущая вкладка запоминает новое состояние панели, а её параметры
+    /// отображения (скрытые файлы, фильтр) переносятся на новую панель.
+    /// </summary>
+    public void SwapPanel(PanelModel newPanel, bool isLeft)
+    {
+        if (isLeft) _left = newPanel; else _right = newPanel;
+        CaptureActive();
+    }
 
     /// <summary>Количество вкладок.</summary>
     public int Count => Tabs.Count;

@@ -41,6 +41,10 @@ Norton/Total Commander-клинов. Стек: **.NET 11 + Avalonia UI** (Window
 - Вкладки панелей (Ctrl+Shift+N / Ctrl+W / Ctrl+Tab): каждая вкладка хранит
   свою пару каталогов и фильтры; переключение с запоминанием состояния;
   сохранение вкладок в конфигурации
+- Удалённые файловые системы (Ctrl+F8): подключение панели к FTP/FTPS/SFTP
+  (FluentFTP / SSH.NET); панель работает с удалённым каталогом как с обычным
+  (навигация, создание/переименование/удаление, копирование на вторую панель,
+  редактор F4); параметры подключения запоминаются в конфигурации (без пароля)
 - Выделение: всё (Ctrl+A), инверсия (Ctrl+I), пробел, суммарный размер выделенного
 - Фильтр по маске (`*.txt`, `file?.log`) и показ скрытых файлов (Ctrl+D)
 - Запуск файлов связанными приложениями и открытие терминала
@@ -72,6 +76,10 @@ fm/
 │   │   ├── FileSync.cs           план и выполнение синхронизации (F10)
 │   │   ├── FileDiff.cs           построчный diff (LCS, Ctrl+Shift+D)
 │   │   ├── TabSetModel.cs        вкладки панелей (пути/фильтры на вкладку)
+│   │   ├── Remote/               удалённые ФС: IFsProvider, FTP/FTPS/SFTP
+│   │   ├── FtpFileSystem.cs      адаптер IFileSystem поверх FTP (FluentFTP)
+│   │   ├── SftpFileSystem.cs     адаптер IFileSystem поверх SFTP (SSH.NET)
+│   │   ├── InMemoryFileSystem.cs in-memory ФС (мок-провайдер для тестов)
 │   │   ├── FileViewerCore.cs     просмотрщик/редактор: кодировки, hex, чанки
 │   │   ├── MultiRenamePlanner.cs массовое переименование (Ctrl+M)
 │   │   ├── DriveService.cs       список дисков, переключение (Ctrl+PgUp/PgDn)
@@ -86,10 +94,11 @@ fm/
 │       ├── EditorDialog.cs      редактор файла (F4): Ctrl+S, кодировка/BOM
 │       ├── MultiRenameDialog.cs диалог массового переименования
 │       ├── SettingsDialog.cs     диалог настроек (F9), выбор темы
+│       ├── ConnectDialog.cs      подключение к серверу (Ctrl+F8): FTP/FTPS/SFTP
 │       ├── ThemeHelper.cs        применение светлой/тёмной/системной темы
 │       └── UiHelpers.cs         диалоги ввода, просмотра и свойств
 └── tests/
-    └── FiFM.Core.Tests/       — 249 юнит-тестов (xUnit)
+    └── FiFM.Core.Tests/       — 300 юнит-тестов (xUnit)
 ```
 
 ## Сборка и запуск
@@ -105,7 +114,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 
 ## Тестирование
 
-Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 249 тестов):
+Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 300 тестов):
 
 | Область | Тесты |
 |---|---|
@@ -119,6 +128,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 | Дерево и hotlist | DirectoryTreeTests, HotlistTests |
 | Синхронизация и diff | SyncTests (компаратор/план/исполнение), FileDiffTests (LCS) |
 | Вкладки панелей | TabSetModelTests (независимость, переключение, сериализация) |
+| Удалённые ФС | FsProviderTests, InMemoryFileSystemTests, RemotePanelTests (смена ФС панели, кросс-перенос, конфиг подключений) |
 | Просмотр и редактирование | FileViewerCoreTests (кодировки, бинарность, hex-дамп, чанки, BOM) |
 | Столбцы и подсветка | ColumnLayoutTests, HighlightRuleTests, DropPolicyTests |
 | Массовое переименование | MultiRenamePlannerTests (шаблоны, ошибки, применение) |

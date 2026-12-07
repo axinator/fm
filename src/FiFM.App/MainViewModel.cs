@@ -30,8 +30,11 @@ public sealed class MainViewModel
     private readonly LauncherService _launcher;
     private readonly DriveService _drives;
     private readonly FiFM.Core.Archives.ArchiveService _archives = new();
-    private readonly PanelViewModel _left;
-    private readonly PanelViewModel _right;
+    private PanelViewModel _left;
+    private PanelViewModel _right;
+
+    /// <summary>Фабрика провайдеров удалённых ФС (FTP/SFTP).</summary>
+    private readonly FiFM.Core.Remote.FsProviderFactory _fsFactory = new();
 
     /// <summary>Горячий список каталогов (Ctrl+T, стиль MC Hotlist).</summary>
     public HotlistService Hotlist { get; } = new();
@@ -161,10 +164,10 @@ public sealed class MainViewModel
         ConfigStore?.Save(Config);
     }
 
-    /// <summary>Левая панель.</summary>
+    /// <summary>Левая панель (может быть заменена при подключении к удалённой ФС).</summary>
     public PanelViewModel Left => _left;
 
-    /// <summary>Правая панель.</summary>
+    /// <summary>Правая панель (может быть заменена при подключении к удалённой ФС).</summary>
     public PanelViewModel Right => _right;
 
     /// <summary>Активная панель (куда смотрит курсор).</summary>
@@ -221,6 +224,9 @@ public sealed class MainViewModel
     /// <summary>Открыть редактор файла (F4); устанавливается окном.</summary>
     public Action<string>? OpenEditorDialog { get; set; }
 
+    /// <summary>Открыть диалог подключения к серверу (Ctrl+F8); устанавливается окном.</summary>
+    public Action? OpenConnectDialog { get; set; }
+
     // ============================ Команды ============================
 
     /// <summary>Перейти в родительский каталог (Backspace).</summary>
@@ -247,7 +253,7 @@ public sealed class MainViewModel
         if (InArchive) { Active.StatusText = "Создание каталогов внутри архива недоступно"; return; }
         var name = await UiHelpers.AskText("Новый каталог", "Имя нового каталога:");
         if (string.IsNullOrWhiteSpace(name)) return;
-        var result = _ops.CreateDirectory(Active.CurrentPath, name);
+        var result = Active.Operations.CreateDirectory(Active.CurrentPath, name);
         ReportResult(result);
         UpdateAll();
     });
@@ -258,7 +264,7 @@ public sealed class MainViewModel
         if (InArchive) { Active.StatusText = "Создание файлов внутри архива недоступно"; return; }
         var name = await UiHelpers.AskText("Новый файл", "Имя нового файла:");
         if (string.IsNullOrWhiteSpace(name)) return;
-        var result = _ops.CreateFile(Active.CurrentPath, name);
+        var result = Active.Operations.CreateFile(Active.CurrentPath, name);
         ReportResult(result);
         UpdateAll();
     });
@@ -271,7 +277,7 @@ public sealed class MainViewModel
         if (InArchive) { Active.StatusText = "Переименование внутри архива недоступно"; return; }
         var name = await UiHelpers.AskText("Переименование", "Новое имя:", entry.Name);
         if (string.IsNullOrWhiteSpace(name) || name == entry.Name) return;
-        var result = _ops.Rename(entry.FullPath, name);
+        var result = Active.Operations.Rename(entry.FullPath, name);
         ReportResult(result);
         UpdateAll();
     });
@@ -288,7 +294,7 @@ public sealed class MainViewModel
                 $"Удалить {items.Count} элемент(ов) безвозвратно?");
             if (!confirm) return;
         }
-        var result = _ops.Delete(items);
+        var result = Active.Operations.Delete(items);
         ReportResult(result);
         UpdateAll();
     });
@@ -299,7 +305,8 @@ public sealed class MainViewModel
         var items = GetSelectedItems();
         if (items.Count == 0) return;
         var overwrite = await UiHelpers.ConfirmOverwrite(Inactive.CurrentPath);
-        var result = _ops.Copy(items, Inactive.CurrentPath, overwrite, ReportProgress);
+        // Поддержка разных ФС панелей (локальная ↔ удалённая)
+        var result = CopyOrMovePanelItems(false, items, Active, Inactive, overwrite, ReportProgress);
         ReportResult(result);
         UpdateAll();
     });
@@ -310,7 +317,7 @@ public sealed class MainViewModel
         var items = GetSelectedItems();
         if (items.Count == 0) return;
         var overwrite = await UiHelpers.ConfirmOverwrite(Inactive.CurrentPath);
-        var result = _ops.Move(items, Inactive.CurrentPath, overwrite, ReportProgress);
+        var result = CopyOrMovePanelItems(true, items, Active, Inactive, overwrite, ReportProgress);
         ReportResult(result);
         UpdateAll();
     });
@@ -357,6 +364,68 @@ public sealed class MainViewModel
 
     /// <summary>Сравнение файлов (Ctrl+Shift+D).</summary>
     public ICommand DiffCommand => new RelayCommand(() => OpenDiffDialog?.Invoke());
+
+    /// <summary>Подключиться к серверу (Ctrl+F8): диалог подключения к удалённой ФС.</summary>
+    public ICommand ConnectCommand => new RelayCommand(() => OpenConnectDialog?.Invoke());
+
+    /// <summary>
+    /// Подключает панель к удалённой файловой системе (FTP/FTPS/SFTP).
+    /// Создаёт новую файловую систему и заменяет модель указанной панели,
+    /// переносит параметры отображения (скрытые файлы, фильтр) и сохраняет
+    /// параметры подключения (без пароля) в конфигурацию.
+    /// </summary>
+    /// <exception cref="Exception">Ошибка соединения — пробрасывается для отображения в диалоге.</exception>
+    public void ConnectRemote(FiFM.Core.Remote.FsConnection connection, bool toLeft)
+    {
+        var remoteFs = _fsFactory.Connect(connection);
+
+        // Параметры отображения текущей панели переносим на новую
+        var old = toLeft ? _left : _right;
+        var model = new PanelModel(remoteFs, connection.RemotePath, _archives);
+        model.ShowHidden = old.ShowHidden;
+        model.FilterMask = old.FilterMask;
+
+        if (toLeft) _left = new PanelViewModel(remoteFs, model);
+        else _right = new PanelViewModel(remoteFs, model);
+        TabSet.SwapPanel(model, toLeft);
+
+        // Запоминаем подключение (без пароля) для быстрого повторного входа
+        var cfg = new RemoteFsConfig
+        {
+            Protocol = connection.Protocol,
+            Host = connection.Host,
+            Port = connection.Port,
+            Path = connection.RemotePath,
+            User = connection.User,
+        };
+        Config.RemoteConnections.RemoveAll(r =>
+            r.Host == cfg.Host && r.Protocol == cfg.Protocol && r.User == cfg.User);
+        Config.RemoteConnections.Add(cfg);
+        ConfigStore?.Save(Config);
+
+        (toLeft ? _left : _right).StatusText =
+            $"Подключено: {connection.Protocol}://{connection.Host}";
+    }
+
+    /// <summary>
+    /// Копирование/перемещение с учётом того, используют ли панели одну ФС.
+    /// При разных ФС (локальная ↔ удалённая) — поэлементный перенос через
+    /// обе файловые системы; иначе — обычные операции (<see cref="FileOperations"/>).
+    /// </summary>
+    public OperationResult CopyOrMovePanelItems(bool move,
+        IReadOnlyList<FileEntry> items, PanelViewModel source, PanelViewModel target,
+        bool overwrite, Action<FileOperationProgress>? progress = null)
+    {
+        var sourceFs = source.Model.FileSystem;
+        var targetFs = target.Model.FileSystem;
+        if (ReferenceEquals(sourceFs, targetFs))
+            return move
+                ? _ops.Move(items, target.CurrentPath, overwrite, progress)
+                : _ops.Copy(items, target.CurrentPath, overwrite, progress);
+        // Кросс-ФС перенос: sourceFs читает, targetFs пишет
+        return _ops.TransferCross(items, sourceFs, targetFs, target.CurrentPath, overwrite,
+            deleteSource: move, progress);
+    }
 
     /// <summary>
     /// Возвращает пару путей для сравнения: выделенный файл и одноимённый файл
@@ -424,13 +493,15 @@ public sealed class MainViewModel
     {
         if (!Clipboard.HasContent) return;
         // Разрешаем пути в элементы; пропавшие источники пропускаем
-        var entries = Clipboard.Paths.Select(ResolveEntry).Where(e => e is not null).Select(e => e!).ToList();
+        // Разрешаем пути через ФС активной панели (может быть удалённой)
+        var entries = Clipboard.Paths.Select(p => ResolveEntry(p, Active.FileSystem))
+            .Where(e => e is not null).Select(e => e!).ToList();
         if (entries.Count == 0) { Clipboard.Clear(); Active.StatusText = "Буфер пуст"; return; }
 
         var overwrite = await UiHelpers.ConfirmOverwrite(Active.CurrentPath);
         var result = Clipboard.Operation == ClipboardOperation.Cut
-            ? _ops.Move(entries, Active.CurrentPath, overwrite, ReportProgress)
-            : _ops.Copy(entries, Active.CurrentPath, overwrite, ReportProgress);
+            ? Active.Operations.Move(entries, Active.CurrentPath, overwrite, ReportProgress)
+            : Active.Operations.Copy(entries, Active.CurrentPath, overwrite, ReportProgress);
         ReportResult(result);
         // После перемещения источник исчез — буфер больше не нужен
         if (Clipboard.Operation == ClipboardOperation.Cut) Clipboard.Clear();
@@ -654,25 +725,27 @@ public sealed class MainViewModel
         }
     }
 
-    /// <summary>Создаёт FileEntry по пути из файловой системы; null если путь исчез.</summary>
-    private FileEntry? ResolveEntry(string path)
+    /// <summary>Создаёт FileEntry по пути через указанную ФС; null если путь недоступен.</summary>
+    private static FileEntry? ResolveEntry(string path, IFileSystem fs)
     {
         try
         {
-            if (File.Exists(path))
+            if (fs.IsDirectory(path))
             {
-                var fi = new FileInfo(path);
+                var name = path.TrimEnd('/', '\\');
+                name = name.Contains('/') || name.Contains('\\')
+                    ? name[(name.LastIndexOfAny(['/', '\\']) + 1)..]
+                    : name;
+                if (string.IsNullOrEmpty(name)) name = path;
+                return new FileEntry { FullPath = path, Name = name, IsDirectory = true };
+            }
+            if (fs.Exists(path))
                 return new FileEntry
                 {
                     FullPath = path,
-                    Name = fi.Name,
-                    Size = fi.Length,
-                    Modified = fi.LastWriteTime,
-                    Attributes = fi.Attributes,
+                    Name = System.IO.Path.GetFileName(path),
+                    IsDirectory = false,
                 };
-            }
-            if (Directory.Exists(path))
-                return new FileEntry { FullPath = path, Name = new DirectoryInfo(path).Name, IsDirectory = true };
         }
         catch (Exception) { /* недоступный путь — пропускаем */ }
         return null;

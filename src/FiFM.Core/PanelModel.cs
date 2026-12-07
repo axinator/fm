@@ -9,7 +9,7 @@ namespace FiFM.Core;
 /// </summary>
 public sealed class PanelModel
 {
-    private readonly IFileSystem _fs;
+    private IFileSystem _fs;
     private readonly ArchiveService _archives;
     private readonly NavigationHistory _history = new();
 
@@ -39,6 +39,32 @@ public sealed class PanelModel
     /// <summary>Фильтр по маске имени; null — без фильтра.</summary>
     public string? FilterMask { get; set; }
 
+    /// <summary>Файловая система панели (может быть заменена через SwapFileSystem).</summary>
+    public IFileSystem FileSystem => _fs;
+
+    /// <summary>
+    /// Заменяет файловую систему панели (например, подключение к FTP/SFTP).
+    /// Состояние отображения (скрытые файлы, фильтр) сохраняется,
+    /// панель переходит по пути <paramref name="initialPath"/> новой ФС;
+    /// при недоступности пути — в корень новой ФС.
+    /// </summary>
+    public void SwapFileSystem(IFileSystem fs, string initialPath)
+    {
+        ArgumentNullException.ThrowIfNull(fs);
+        _fs = fs;
+        SelectedPaths.Clear();
+        if (!string.IsNullOrEmpty(initialPath) && TryNavigate(initialPath)) return;
+        foreach (var root in fs.GetRoots())
+            if (TryNavigate(root)) return;
+    }
+
+    /// <summary>Пытается перейти по пути; false — путь не существует.</summary>
+    private bool TryNavigate(string path)
+    {
+        try { NavigateTo(path); return true; }
+        catch (DirectoryNotFoundException) { return false; }
+    }
+
     /// <summary>Событие: содержимое панели изменилось (после навигации/обновления).</summary>
     public event Action? Changed;
 
@@ -54,7 +80,8 @@ public sealed class PanelModel
             Refresh();
             return;
         }
-        var full = Path.GetFullPath(path);
+        // Удалённые ФС (FTP/SFTP) используют POSIX-пути без нормализации ОС
+        var full = _fs.SupportsPosixPaths ? path : Path.GetFullPath(path);
         if (!_fs.IsDirectory(full))
             throw new DirectoryNotFoundException($"Каталог не найден: {full}");
         _history.Navigate(full);
@@ -70,6 +97,8 @@ public sealed class PanelModel
             try
             {
                 if (ArchivePath.IsArchive(CurrentPath)) return true;
+                // У удалённых ФС родитель есть везде, кроме корня «/»
+                if (_fs.SupportsPosixPaths) return CurrentPath != "/";
                 var full = Path.GetFullPath(CurrentPath);
                 var root = Path.GetPathRoot(full);
                 return root is not null && full.Length > root.Length;

@@ -15,6 +15,9 @@ public sealed class InMemoryFileSystem : IFileSystem
     private readonly DateTime _now = DateTime.UtcNow;
 
     /// <inheritdoc/>
+    public bool SupportsPosixPaths => true;
+
+    /// <inheritdoc/>
     public IReadOnlyList<string> GetRoots() => ["/"];
 
     /// <inheritdoc/>
