@@ -58,6 +58,12 @@ public sealed class AppConfig
 
     /// <summary>Горячий список (Hotlist) в формате JSON (см. HotlistService).</summary>
     public string HotlistJson { get; set; } = string.Empty;
+
+    /// <summary>Набор вкладок панелей (см. TabSetModel). Пуст — одна вкладка по Left/Right.</summary>
+    public List<PanelTab> Tabs { get; set; } = [];
+
+    /// <summary>Индекс активной вкладки при следующем запуске.</summary>
+    public int ActiveTabIndex { get; set; }
     /// <summary>Глубокая копия конфигурации (для редактирования в диалоге).</summary>
     public AppConfig Clone() => new()
     {
@@ -79,6 +85,8 @@ public sealed class AppConfig
         HighlightRules = HighlightRules.Select(r => r.Clone()).ToList(),
         Columns = Columns.Select(c => c.Clone()).ToList(),
         HotlistJson = HotlistJson,
+        Tabs = Tabs.Select(t => t.Clone()).ToList(),
+        ActiveTabIndex = ActiveTabIndex,
     };
 }
 

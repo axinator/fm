@@ -36,6 +36,9 @@ public sealed class MainViewModel
     /// <summary>Горячий список каталогов (Ctrl+T, стиль MC Hotlist).</summary>
     public HotlistService Hotlist { get; } = new();
 
+    /// <summary>Набор вкладок панелей (каждая вкладка — своя пара путей).</summary>
+    public TabSetModel TabSet { get; private set; } = null!;
+
     /// <summary>Хранилище конфигурации (null — настройки не сохраняются).</summary>
     public IConfigStore? ConfigStore { get; }
 
@@ -105,6 +108,11 @@ public sealed class MainViewModel
         // Восстанавливаем горячий список из конфигурации
         Hotlist.Load(Config.HotlistJson);
 
+        // Восстанавливаем вкладки панелей из конфигурации
+        TabSet = new TabSetModel(_left.Model, _right.Model);
+        if (Config.Tabs.Count > 0)
+            TabSet.RestoreTabs(Config.Tabs, Config.ActiveTabIndex);
+
         _left.ApplySort();
         _right.ApplySort();
     }
@@ -146,6 +154,10 @@ public sealed class MainViewModel
         Config.Columns = _left.Columns.Columns.Select(c => c.Clone()).ToList();
         Config.HighlightRules = _left.HighlightRules.Select(r => r.Clone()).ToList();
         Config.HotlistJson = Hotlist.Save();
+        // Сохраняем вкладки: текущее состояние — в активную вкладку
+        TabSet.CaptureActive();
+        Config.Tabs = TabSet.Tabs.Select(t => t.Clone()).ToList();
+        Config.ActiveTabIndex = TabSet.ActiveIndex;
         ConfigStore?.Save(Config);
     }
 
@@ -423,6 +435,67 @@ public sealed class MainViewModel
 
     /// <summary>Следующий диск (Ctrl+PgDn).</summary>
     public ICommand NextDriveCommand => new RelayCommand(() => SwitchDrive(1));
+
+    /// <summary>Новая вкладка (дублирует текущее состояние панелей).</summary>
+    public ICommand NewTabCommand => new RelayCommand(() =>
+    {
+        TabSet.AddTab(_left.CurrentPath, _right.CurrentPath);
+        AfterTabChange();
+    });
+
+    /// <summary>Закрыть активную вкладку (последнюю закрыть нельзя).</summary>
+    public ICommand CloseTabCommand => new RelayCommand(() =>
+    {
+        if (TabSet.Count <= 1) return;
+        TabSet.CloseTab(TabSet.ActiveIndex);
+        AfterTabChange();
+    });
+
+    /// <summary>Следующая вкладка (Ctrl+Tab).</summary>
+    public ICommand NextTabCommand => new RelayCommand(() =>
+    {
+        TabSet.NextTab();
+        AfterTabChange();
+    });
+
+    /// <summary>Предыдущая вкладка (Ctrl+Shift+Tab).</summary>
+    public ICommand PreviousTabCommand => new RelayCommand(() =>
+    {
+        TabSet.PreviousTab();
+        AfterTabChange();
+    });
+
+    /// <summary>Переключиться на вкладку по индексу (щелчок по панели вкладок).</summary>
+    public void SelectTab(int index)
+    {
+        TabSet.SelectTab(index);
+        AfterTabChange();
+    }
+
+    /// <summary>Закрыть вкладку по индексу (крестик на вкладке).</summary>
+    public void CloseTab(int index)
+    {
+        TabSet.CloseTab(index);
+        AfterTabChange();
+    }
+
+    /// <summary>После смены вкладки: перестроить списки панелей и обновить статус.</summary>
+    private void AfterTabChange()
+    {
+        _left.Refresh();
+        _right.Refresh();
+        UpdateAll();
+    }
+
+    /// <summary>Заголовок вкладки по индексу (имя каталога левой панели).</summary>
+    public string GetTabTitle(int index)
+    {
+        var path = TabSet.Tabs[index].LeftPath;
+        if (string.IsNullOrEmpty(path)) return $"Вкладка {index + 1}";
+        var name = System.IO.Path.GetFileName(path.TrimEnd(
+            System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar));
+        return string.IsNullOrEmpty(name) ? path : name;
+    }
 
     /// <summary>Открывает выбранный элемент: «..»/каталог — навигация,
     /// архив — запрос (как папку или внешней программой), файл — запуск.

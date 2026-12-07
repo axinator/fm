@@ -40,6 +40,10 @@
         <KeyBinding Gesture="Ctrl+R" Command="{Binding RefreshCommand}" />
         <KeyBinding Gesture="F10" Command="{Binding SyncCommand}" />
         <KeyBinding Gesture="Ctrl+Shift+D" Command="{Binding DiffCommand}" />
+        <KeyBinding Gesture="Ctrl+Shift+N" Command="{Binding NewTabCommand}" />
+        <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseTabCommand}" />
+        <KeyBinding Gesture="Ctrl+Tab" Command="{Binding NextTabCommand}" />
+        <KeyBinding Gesture="Ctrl+Shift+Tab" Command="{Binding PreviousTabCommand}" />
         <KeyBinding Gesture="F9" Command="{Binding SettingsCommand}" />
         <KeyBinding Gesture="Alt+F4" Command="{Binding ExitCommand}" />
     </Window.KeyBindings>
@@ -123,6 +127,10 @@
         <TextBlock DockPanel.Dock="Bottom"
                    Margin="2,6,2,0"
                    Text="{Binding StatusText}" />
+
+        <!-- ===== Панель вкладок (строится кодом: вкладки + кнопка «+») ===== -->
+        <StackPanel Name="TabStrip" DockPanel.Dock="Top" Orientation="Horizontal"
+                    Spacing="4" Margin="0,0,0,4" />
 
         <!-- ===== Две панели ===== -->
         <Grid ColumnDefinitions="*,4,*" Margin="0,6,0,0">

@@ -34,6 +34,9 @@ Norton/Total Commander-клинов. Стек: **.NET 11 + Avalonia UI** (Window
   (опционально побайтово), выбор направления и отмеченных элементов
 - Сравнение файлов (Ctrl+Shift+D): построчный diff (LCS) с подсветкой
   добавленных/удалённых строк — аналог mcdiff
+- Вкладки панелей (Ctrl+Shift+N / Ctrl+W / Ctrl+Tab): каждая вкладка хранит
+  свою пару каталогов и фильтры; переключение с запоминанием состояния;
+  сохранение вкладок в конфигурации
 - Выделение: всё (Ctrl+A), инверсия (Ctrl+I), пробел, суммарный размер выделенного
 - Фильтр по маске (`*.txt`, `file?.log`) и показ скрытых файлов (Ctrl+D)
 - Запуск файлов связанными приложениями и открытие терминала
@@ -64,6 +67,7 @@ fm/
 │   │   ├── DirectoryComparator.cs сравнение каталогов (синхронизация)
 │   │   ├── FileSync.cs           план и выполнение синхронизации (F10)
 │   │   ├── FileDiff.cs           построчный diff (LCS, Ctrl+Shift+D)
+│   │   ├── TabSetModel.cs        вкладки панелей (пути/фильтры на вкладку)
 │   │   ├── MultiRenamePlanner.cs массовое переименование (Ctrl+M)
 │   │   ├── DriveService.cs       список дисков, переключение (Ctrl+PgUp/PgDn)
 │   │   ├── AppConfig.cs          конфигурация + JSON-хранилище (IConfigStore)
@@ -107,6 +111,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 | Архивы | ArchiveTests, PanelModelArchiveTests (zip/gz/tar как папки) |
 | Дерево и hotlist | DirectoryTreeTests, HotlistTests |
 | Синхронизация и diff | SyncTests (компаратор/план/исполнение), FileDiffTests (LCS) |
+| Вкладки панелей | TabSetModelTests (независимость, переключение, сериализация) |
 | Столбцы и подсветка | ColumnLayoutTests, HighlightRuleTests, DropPolicyTests |
 | Массовое переименование | MultiRenamePlannerTests (шаблоны, ошибки, применение) |
 | Диски | DriveServiceTests (поиск диска, циклическое переключение) |

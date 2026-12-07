@@ -31,6 +31,10 @@ public partial class MainWindow : Window
     private DispatcherTimer? _quickFilterTimer;
     private bool _quickFilterCommitted; // текущее начало совпадает с фильтром
 
+    // Защита от побочных эффектов при программной установке значений полей
+    // (смена вкладки/применение диалога не должна менять активную панель)
+    private bool _guardUiEvents;
+
     // Состояние drag&drop (межпанельное перетаскивание в стиле TC/MC)
     private PanelViewModel? _dragSourcePanel;
     private FileEntry? _dragCandidate;
@@ -80,6 +84,9 @@ public partial class MainWindow : Window
         _vm.Left.Model.Changed += () => SyncDriveCombo(LeftDrives, _vm.Left);
         _vm.Right.Model.Changed += () => SyncDriveCombo(RightDrives, _vm.Right);
 
+        // Панель вкладок: перестроение при добавлении/закрытии/переключении
+        _vm.TabSet.Changed += OnTabSetChanged;
+
         Loaded += OnLoaded;
     }
 
@@ -93,8 +100,72 @@ public partial class MainWindow : Window
         BuildPanelColumns();
         _vm.Left.Columns.Changed += BuildPanelColumns;
         _vm.Right.Columns.Changed += BuildPanelColumns;
+        RebuildTabStrip();
         _vm.UpdateAll();
         SyncSelectionFromUi();
+    }
+
+    // ===================== Вкладки панелей =====================
+
+    /// <summary>Набор вкладок изменился: перестроить вкладку, синхронизировать панели.</summary>
+    private void OnTabSetChanged()
+    {
+        RebuildTabStrip();
+        SyncUiInputs();
+        _vm.UpdateAll();
+        SyncSelectionFromUi();
+    }
+
+    /// <summary>
+    /// Строит панель вкладок: кнопка-заголовок на вкладку (щелчок — переключение),
+    /// крестик закрытия (если вкладок больше одной) и кнопка «+» (новая вкладка).
+    /// </summary>
+    private void RebuildTabStrip()
+    {
+        TabStrip.Children.Clear();
+        var count = _vm.TabSet.Count;
+        for (int i = 0; i < count; i++)
+        {
+            int index = i;
+            var isActive = index == _vm.TabSet.ActiveIndex;
+
+            var title = new Button
+            {
+                Content = _vm.GetTabTitle(index),
+                Padding = new Thickness(12, 5, 12, 5),
+                FontWeight = isActive ? Avalonia.Media.FontWeight.Bold : Avalonia.Media.FontWeight.Normal,
+            };
+            title.Click += (_, _) => _vm.SelectTab(index);
+
+            var holder = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 0,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            };
+            holder.Children.Add(title);
+            if (count > 1)
+            {
+                var close = new Button
+                {
+                    Content = "×",
+                    Padding = new Thickness(6, 5, 6, 5),
+                };
+                ToolTip.SetTip(close, "Закрыть вкладку (Ctrl+W)");
+                close.Click += (_, _) => _vm.CloseTab(index);
+                holder.Children.Add(close);
+            }
+            TabStrip.Children.Add(holder);
+        }
+
+        var add = new Button
+        {
+            Content = "+",
+            Padding = new Thickness(10, 5, 10, 5),
+        };
+        ToolTip.SetTip(add, "Новая вкладка (Ctrl+Shift+N)");
+        add.Click += (_, _) => _vm.NewTabCommand.Execute(null);
+        TabStrip.Children.Add(add);
     }
 
     /// <summary>
@@ -221,7 +292,7 @@ public partial class MainWindow : Window
         list.GotFocus += (_, _) => SetActivePanel(list);
         pathBox.GotFocus += (_, _) => SetActivePanel(list);
         filterBox.GotFocus += (_, _) => SetActivePanel(list);
-        hidden.IsCheckedChanged += (_, _) => SetActivePanel(list);
+        hidden.IsCheckedChanged += (_, _) => { if (!_guardUiEvents) SetActivePanel(list); };
     }
 
     /// <summary>
@@ -341,12 +412,21 @@ public partial class MainWindow : Window
     /// <summary>После навигации синхронизирует поля ввода панелей.</summary>
     private void SyncUiInputs()
     {
-        LeftPathBox.Text = _vm.Left.CurrentPath;
-        RightPathBox.Text = _vm.Right.CurrentPath;
-        LeftFilterBox.Text = _vm.Left.FilterMask ?? "";
-        RightFilterBox.Text = _vm.Right.FilterMask ?? "";
-        LeftHiddenCheck.IsChecked = _vm.Left.ShowHidden;
-        RightHiddenCheck.IsChecked = _vm.Right.ShowHidden;
+        // Программная установка значений не должна менять активную панель
+        _guardUiEvents = true;
+        try
+        {
+            LeftPathBox.Text = _vm.Left.CurrentPath;
+            RightPathBox.Text = _vm.Right.CurrentPath;
+            LeftFilterBox.Text = _vm.Left.FilterMask ?? "";
+            RightFilterBox.Text = _vm.Right.FilterMask ?? "";
+            LeftHiddenCheck.IsChecked = _vm.Left.ShowHidden;
+            RightHiddenCheck.IsChecked = _vm.Right.ShowHidden;
+        }
+        finally
+        {
+            _guardUiEvents = false;
+        }
     }
 
     /// <summary>Копирует выделение модели в список UI.</summary>
