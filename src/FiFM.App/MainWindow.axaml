@@ -74,6 +74,7 @@
             <MenuItem Header="Сравнить файлы… (Ctrl+Shift+D)" Command="{Binding DiffCommand}" />
             <MenuItem Header="Синхронизация каталогов… (F10)" Command="{Binding SyncCommand}" />
             <MenuItem Header="Свойства (Alt+Enter)" Command="{Binding PropertiesCommand}" />
+            <MenuItem Header="Права файла…" Command="{Binding PermissionsCommand}" />
         </ContextMenu>
     </Window.ContextMenu>
 
@@ -97,6 +98,7 @@
                 <MenuItem Header="Синхронизация каталогов… (F10)" Command="{Binding SyncCommand}" />
                 <Separator />
                 <MenuItem Header="Подключиться к серверу… (Ctrl+F8)" Command="{Binding ConnectCommand}" />
+                <MenuItem Header="Права файла…" Command="{Binding PermissionsCommand}" />
             </MenuItem>
             <MenuItem Header="Вид">
                 <MenuItem Header="Дерево каталогов… (Ctrl+B)" Command="{Binding TreeCommand}" />

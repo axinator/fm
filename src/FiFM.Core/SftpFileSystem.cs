@@ -88,6 +88,34 @@ public sealed class SftpFileSystem : IFileSystem, IDisposable
     public void Move(string source, string dest) => _client.RenameFile(source, dest);
 
     /// <inheritdoc/>
+    public bool SupportsUnixPermissions => true;
+
+    /// <inheritdoc/>
+    public int GetUnixMode(string path)
+    {
+        // Собираем режим rwx из булевых атрибутов SFTP
+        var attrs = _client.Get(path).Attributes;
+        int mode = 0;
+        if (attrs.OwnerCanRead) mode |= 0b100000000;
+        if (attrs.OwnerCanWrite) mode |= 0b010000000;
+        if (attrs.OwnerCanExecute) mode |= 0b001000000;
+        if (attrs.GroupCanRead) mode |= 0b000100000;
+        if (attrs.GroupCanWrite) mode |= 0b000010000;
+        if (attrs.GroupCanExecute) mode |= 0b000001000;
+        if (attrs.OthersCanRead) mode |= 0b000000100;
+        if (attrs.OthersCanWrite) mode |= 0b000000010;
+        if (attrs.OthersCanExecute) mode |= 0b000000001;
+        return mode;
+    }
+
+    /// <inheritdoc/>
+    public void SetUnixMode(string path, int mode)
+    {
+        // SSH.NET: ChangePermissions(path, unix-режим в short)
+        _client.ChangePermissions(path, (short)(mode & 0b111111111));
+    }
+
+    /// <inheritdoc/>
     public void CopyFile(string sourceFile, string destFile, bool overwrite)
     {
         if (!overwrite && Exists(destFile))

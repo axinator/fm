@@ -15,7 +15,8 @@ namespace FiFM.App;
 public static class UiHelpers
 {
     /// <summary>Шрифт с моноширинным начертанием для просмотра/свойств.</summary>
-    private static readonly FontFamily MonoFont = new("Cascadia Mono, Consolas, DejaVu Sans Mono, monospace");
+    /// <summary>Моноширинный шрифт для путей/дампв (общий для диалогов).</summary>
+    internal static readonly FontFamily MonoFont = new("Cascadia Mono, Consolas, DejaVu Sans Mono, monospace");
 
     /// <summary>
     /// Запрашивает у пользователя текст. Возвращает строку или null при отмене.

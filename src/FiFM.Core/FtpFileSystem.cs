@@ -96,6 +96,31 @@ public sealed class FtpFileSystem : IFileSystem, IDisposable
     public void Move(string source, string dest) => _client.Rename(source, dest);
 
     /// <inheritdoc/>
+    public bool SupportsUnixPermissions => true;
+
+    /// <inheritdoc/>
+    public int GetUnixMode(string path)
+    {
+        // FluentFTP: режим из MLSD/LIST (FtpListItem.Chmod); 644 по умолчанию
+        var listing = _client.GetListing(path);
+        if (listing.Length > 0) return listing[0].Chmod;
+        var dir = System.IO.Path.GetDirectoryName(path)?.Replace('\\', '/') ?? "/";
+        var name = System.IO.Path.GetFileName(path);
+        var found = _client.GetListing(dir).FirstOrDefault(x => x.Name == name);
+        return found?.Chmod ?? 0b110100100;
+    }
+
+    /// <inheritdoc/>
+    public void SetUnixMode(string path, int mode)
+    {
+        // SITE CHMOD — стандартный способ смены прав на FTP-сервере
+        var reply = _client.Execute("SITE CHMOD " + Convert.ToString(mode, 8));
+        if (!reply.Success)
+            throw new NotSupportedException(
+                $"FTP-сервер не поддерживает смену прав: {reply.ErrorMessage ?? reply.Message}");
+    }
+
+    /// <inheritdoc/>
     public void CopyFile(string sourceFile, string destFile, bool overwrite)
     {
         if (!overwrite && Exists(destFile))

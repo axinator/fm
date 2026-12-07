@@ -59,6 +59,25 @@ public interface IFileSystem
 
     /// <summary>Запись текста в файл (создаёт/перезаписывает).</summary>
     void WriteAllText(string path, string text);
+
+    /// <summary>
+    /// true — ФС поддерживает Unix-права (chmod): FTP/SFTP и in-memory.
+    /// Локальная ФС Windows — false (права NTFS не моделируются).
+    /// </summary>
+    bool SupportsUnixPermissions => false;
+
+    /// <summary>
+    /// Читает режим прав Unix (число 0..511, например 0644).
+    /// По умолчанию — не поддерживается.
+    /// </summary>
+    int GetUnixMode(string path) =>
+        throw new NotSupportedException("ФС не поддерживает права Unix");
+
+    /// <summary>
+    /// Устанавливает режим прав Unix (chmod). По умолчанию — не поддерживается.
+    /// </summary>
+    void SetUnixMode(string path, int mode) =>
+        throw new NotSupportedException("ФС не поддерживает права Unix");
 }
 
 /// <summary>Опции отображения содержимого каталога.</summary>

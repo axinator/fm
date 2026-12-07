@@ -227,6 +227,9 @@ public sealed class MainViewModel
     /// <summary>Открыть диалог подключения к серверу (Ctrl+F8); устанавливается окном.</summary>
     public Action? OpenConnectDialog { get; set; }
 
+    /// <summary>Открыть диалог прав выделенного элемента; устанавливается окном.</summary>
+    public Action? OpenPermissionsDialog { get; set; }
+
     // ============================ Команды ============================
 
     /// <summary>Перейти в родительский каталог (Backspace).</summary>
@@ -367,6 +370,9 @@ public sealed class MainViewModel
 
     /// <summary>Подключиться к серверу (Ctrl+F8): диалог подключения к удалённой ФС.</summary>
     public ICommand ConnectCommand => new RelayCommand(() => OpenConnectDialog?.Invoke());
+
+    /// <summary>Права выделенного элемента (аналог chmod, этап 14).</summary>
+    public ICommand PermissionsCommand => new RelayCommand(() => OpenPermissionsDialog?.Invoke());
 
     /// <summary>
     /// Подключает панель к удалённой файловой системе (FTP/FTPS/SFTP).

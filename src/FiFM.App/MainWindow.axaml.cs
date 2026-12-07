@@ -75,6 +75,7 @@ public partial class MainWindow : Window
         _vm.OpenViewerDialog = ShowViewerDialog;
         _vm.OpenEditorDialog = ShowEditorDialog;
         _vm.OpenConnectDialog = ShowConnectDialog;
+        _vm.OpenPermissionsDialog = ShowPermissionsDialog;
 
         // Применяем сохранённую тему оформления при старте
         ThemeHelper.Apply(_vm.Config.Theme);
@@ -907,6 +908,29 @@ public partial class MainWindow : Window
         SyncUiInputs();
         _vm.UpdateAll();
         SyncSelectionFromUi();
+    }
+
+    /// <summary>
+    /// Диалог прав выделенного элемента (аналог chmod в MC): работает
+    /// с ФС активной панели (FTP/SFTP/in-memory); для локальной Windows
+    /// ФС сообщает об отсутствии поддержки Unix-прав.
+    /// </summary>
+    private void ShowPermissionsDialog()
+    {
+        FileEntry? entry = null;
+        if (_vm.Active.Model.SelectedPaths.Count == 1)
+        {
+            var path = _vm.Active.Model.SelectedPaths.Single();
+            entry = _vm.Active.Model.Entries.FirstOrDefault(x =>
+                string.Equals(x.FullPath, path, StringComparison.Ordinal));
+        }
+        if (entry is null)
+        {
+            _vm.Active.StatusText = "Выделите один элемент для изменения прав";
+            return;
+        }
+        var dialog = new PermissionsDialog(entry, _vm.Active.FileSystem);
+        dialog.Show(this);
     }
 
     /// <summary>Обработчик пункта меню «Выход» (конфигурация сохранится в Closing).</summary>

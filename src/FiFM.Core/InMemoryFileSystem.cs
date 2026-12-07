@@ -12,6 +12,9 @@ public sealed class InMemoryFileSystem : IFileSystem
     private readonly HashSet<string> _dirs = ["/"];
     private readonly Dictionary<string, byte[]> _files = [];
     private readonly Dictionary<string, FileAttributes> _attrs = [];
+
+    // Режимы Unix-прав (0..511); отсутствие — значение по умолчанию для типа
+    private readonly Dictionary<string, int> _modes = [];
     private readonly DateTime _now = DateTime.UtcNow;
 
     /// <inheritdoc/>
@@ -111,6 +114,11 @@ public sealed class InMemoryFileSystem : IFileSystem
                 _attrs.Remove(src);
                 _attrs[dst] = a;
             }
+            if (_modes.TryGetValue(src, out var m))
+            {
+                _modes.Remove(src);
+                _modes[dst] = m;
+            }
             return;
         }
 
@@ -132,6 +140,18 @@ public sealed class InMemoryFileSystem : IFileSystem
                 _files.Remove(f);
                 _files[dst + f[src.Length..]] = content2;
             }
+
+            // Режимы перемещаются вместе с каталогами и файлами
+            foreach (var m in _modes.Keys.Where(m => m.StartsWith(prefix, StringComparison.Ordinal)).ToList())
+            {
+                _modes[dst + m[src.Length..]] = _modes[m];
+                _modes.Remove(m);
+            }
+            if (_modes.TryGetValue(src, out var sm))
+            {
+                _modes.Remove(src);
+                _modes[dst] = sm;
+            }
             return;
         }
 
@@ -150,6 +170,7 @@ public sealed class InMemoryFileSystem : IFileSystem
 
         _files[dst] = (byte[])content.Clone();
         if (_attrs.TryGetValue(src, out var a)) _attrs[dst] = a;
+        if (_modes.TryGetValue(src, out var m)) _modes[dst] = m;
     }
 
     /// <inheritdoc/>
@@ -189,6 +210,7 @@ public sealed class InMemoryFileSystem : IFileSystem
         if (!_files.Remove(p))
             throw new FileNotFoundException($"Файл не найден: {p}");
         _attrs.Remove(p);
+        _modes.Remove(p);
     }
 
     /// <inheritdoc/>
@@ -205,6 +227,9 @@ public sealed class InMemoryFileSystem : IFileSystem
             _dirs.Remove(d);
         foreach (var f in _files.Keys.Where(f => f.StartsWith(prefix, StringComparison.Ordinal)).ToList())
             _files.Remove(f);
+        foreach (var m in _modes.Keys.Where(m => m.StartsWith(prefix, StringComparison.Ordinal)).ToList())
+            _modes.Remove(m);
+        _modes.Remove(p);
         _dirs.Remove(p);
     }
 
@@ -272,6 +297,30 @@ public sealed class InMemoryFileSystem : IFileSystem
         if (options.FilterMask is { } mask && mask != "*" && !MaskMatcher.Matches(mask, name))
             return false;
         return true;
+    }
+
+    // ==================== Unix-права (chmod) ====================
+
+    /// <inheritdoc/>
+    public bool SupportsUnixPermissions => true;
+
+    /// <inheritdoc/>
+    public int GetUnixMode(string path)
+    {
+        var p = Normalize(path);
+        if (_modes.TryGetValue(p, out var mode)) return mode;
+        if (_dirs.Contains(p)) return 0b111101101; // 755 по умолчанию
+        if (_files.ContainsKey(p)) return 0b110100100; // 644 по умолчанию
+        throw new FileNotFoundException($"Элемент не найден: {path}");
+    }
+
+    /// <inheritdoc/>
+    public void SetUnixMode(string path, int mode)
+    {
+        var p = Normalize(path);
+        if (!_dirs.Contains(p) && !_files.ContainsKey(p))
+            throw new FileNotFoundException($"Элемент не найден: {path}");
+        _modes[p] = mode & 0b111111111;
     }
 
     /// <summary>Родительский каталог пути; null для корня.</summary>
