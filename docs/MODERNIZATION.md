@@ -145,11 +145,18 @@ UI → xUnit-тесты на каждую функцию → комментар�
 - Подсветка имён по правилам (маска, атрибуты, расширение, регулярка) — `HighlightRules`.
 - Тесты: правила подсветки (матрица маска×атрибут), модель столбцов.
 
-### Этап 16 — Плагин-архитектура (аналог TC wcx/wlx/wdx) — долгосрочная
-- Определить managed-аналоги API: `IArchivePlugin` (из Этапа 7), `IListerPlugin`
-  (просмотрщик), `IContentPlugin` (доп. атрибуты/столбцы), `IFsPlugin` (из Этапа 13).
-- Загрузка плагинов из каталога plugins/ (AssemblyLoadContext), API-версионирование.
-- Тесты: загрузка плагина-заглушки, изоляция, таймаут.
+### Этап 16 — Плагин-архитектура (аналог TC wcx/wlx/wdx) — завершён
+- Ядро: `FiFM.Core/Plugins/` — `IFiFMPlugin` (маркер: Name/Version/Description),
+  `IFileSystemPlugin` (аналог wfx), `IListerPlugin` (аналог wlx),
+  `IContentPlugin` (аналог wdx); `PluginManager` — загрузка *.dll из
+  каталога plugins/ в изолированный collectible `AssemblyLoadContext`
+  (свой AssemblyDependencyResolver), поиск плагиновых типов,
+  изоляция ошибок (повреждённая сборка не ломает остальные),
+  версионирование API (`IsVersionCompatible`, SupportedApiVersion = 1).
+- UI: меню «Меню → Плагины…» — список загруженных плагинов.
+- Тесты: PluginManagerTests (тест-плагин FiFM.TestPlugin в отдельной
+  сборке: загрузка каталога, два типа + не-плагин, битая сборка,
+  отсутствие плагинов, совместимость версий) — всего 367 тестов.
 
 ### Этап 17 — Контрольные суммы и прочее (аналог TC Checksum/DiskDir) — завершён
 - Ядро: `ChecksumService` — MD5/SHA1/SHA256 для файлов и выделения

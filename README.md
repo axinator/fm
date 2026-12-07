@@ -51,6 +51,9 @@ Norton/Total Commander-клинов. Стек: **.NET 11 + Avalonia UI** (Window
 - Контрольные суммы (MD5/SHA1/SHA256): вычисление для выделенных
   файлов, генерация и проверка md5-списков «hash␣␣путь»
   (аналог Checksum Files в Total Commander)
+- Плагины (этап 16): загрузка DLL-плагинов из каталога plugins/
+  рядом с exe (AssemblyLoadContext, изоляция); интерфейсы
+  IFileSystemPlugin / IListerPlugin / IContentPlugin
 - Выделение: всё (Ctrl+A), инверсия (Ctrl+I), пробел, суммарный размер выделенного
 - Фильтр по маске (`*.txt`, `file?.log`) и показ скрытых файлов (Ctrl+D)
 - Запуск файлов связанными приложениями и открытие терминала
@@ -120,7 +123,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 
 ## Тестирование
 
-Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 352 теста):
+Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 367 тестов):
 
 | Область | Тесты |
 |---|---|
@@ -137,6 +140,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 | Удалённые ФС | FsProviderTests, InMemoryFileSystemTests, RemotePanelTests (смена ФС панели, кросс-перенос, конфиг подключений) |
 | Права файлов | PermissionsTests (разбор/формат rwx и восьмеричных, chmod через IFileSystem, распространение при move/copy) |
 | Контрольные суммы | ChecksumTests (эталонные векторы MD5/SHA1/SHA256, генерация и проверка md5-списков) |
+| Плагины | PluginManagerTests (загрузка plugins/ через AssemblyLoadContext, изоляция ошибок, версии API) |
 | Просмотр и редактирование | FileViewerCoreTests (кодировки, бинарность, hex-дамп, чанки, BOM) |
 | Столбцы и подсветка | ColumnLayoutTests, HighlightRuleTests, DropPolicyTests |
 | Массовое переименование | MultiRenamePlannerTests (шаблоны, ошибки, применение) |
