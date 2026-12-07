@@ -81,6 +81,10 @@
                 <MenuItem Header="Поиск файлов… (Alt+F7)" Command="{Binding SearchCommand}" />
                 <MenuItem Header="Массовое переименование… (Ctrl+M)" Command="{Binding MultiRenameCommand}" />
             </MenuItem>
+            <MenuItem Header="Вид">
+                <MenuItem Header="Столбцы панелей…" Click="OnColumnsDialogClicked" />
+                <MenuItem Header="Подсветка имён…" Click="OnHighlightDialogClicked" />
+            </MenuItem>
         </Menu>
 
         <!-- ===== Панель инструментов ===== -->
@@ -124,31 +128,13 @@
                     <CheckBox Name="LeftHiddenCheck" Content="Скрытые" VerticalAlignment="Center" />
                 </StackPanel>
 
-                <!-- Заголовки колонок: клик сортирует -->
-                <Grid DockPanel.Dock="Top" ColumnDefinitions="24,*,90,130" Margin="0,4,0,2">
-                    <TextBlock Grid.Column="1" Text="Имя" Tag="Name" Cursor="Hand"
-                               PointerPressed="OnSortHeaderClicked" />
-                    <TextBlock Grid.Column="2" Text="Размер" Tag="Size" Cursor="Hand"
-                               PointerPressed="OnSortHeaderClicked" />
-                    <TextBlock Grid.Column="3" Text="Изменён" Tag="Modified" Cursor="Hand"
-                               PointerPressed="OnSortHeaderClicked" />
-                </Grid>
+                <!-- Заголовки и шаблоны столбцов строятся кодом из ColumnLayout -->
+                <Grid Name="LeftHeaderGrid" DockPanel.Dock="Top" Margin="0,4,0,2" />
 
                 <ListBox Name="LeftList"
                          SelectionMode="Multiple"
                          PointerPressed="OnListPointerPressed"
-                         KeyDown="OnListKeyDown">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate DataType="core:FileEntry">
-                            <Grid ColumnDefinitions="24,*,90,130">
-                                <TextBlock Grid.Column="0" Text="{Binding IconGlyph}" />
-                                <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="2" Text="{Binding SizeText}" HorizontalAlignment="Right" />
-                                <TextBlock Grid.Column="3" Text="{Binding ModifiedText}" Foreground="Gray" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                         KeyDown="OnListKeyDown" />
             </DockPanel>
 
             <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Center" />
@@ -167,30 +153,12 @@
                     <CheckBox Name="RightHiddenCheck" Content="Скрытые" VerticalAlignment="Center" />
                 </StackPanel>
 
-                <Grid DockPanel.Dock="Top" ColumnDefinitions="24,*,90,130" Margin="0,4,0,2">
-                    <TextBlock Grid.Column="1" Text="Имя" Tag="Name" Cursor="Hand"
-                               PointerPressed="OnSortHeaderClicked" />
-                    <TextBlock Grid.Column="2" Text="Размер" Tag="Size" Cursor="Hand"
-                               PointerPressed="OnSortHeaderClicked" />
-                    <TextBlock Grid.Column="3" Text="Изменён" Tag="Modified" Cursor="Hand"
-                               PointerPressed="OnSortHeaderClicked" />
-                </Grid>
+                <Grid Name="RightHeaderGrid" DockPanel.Dock="Top" Margin="0,4,0,2" />
 
                 <ListBox Name="RightList"
                          SelectionMode="Multiple"
                          PointerPressed="OnListPointerPressed"
-                         KeyDown="OnListKeyDown">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate DataType="core:FileEntry">
-                            <Grid ColumnDefinitions="24,*,90,130">
-                                <TextBlock Grid.Column="0" Text="{Binding IconGlyph}" />
-                                <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="2" Text="{Binding SizeText}" HorizontalAlignment="Right" />
-                                <TextBlock Grid.Column="3" Text="{Binding ModifiedText}" Foreground="Gray" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                         KeyDown="OnListKeyDown" />
             </DockPanel>
         </Grid>
     </DockPanel>

@@ -24,8 +24,14 @@ public sealed class PanelViewModel : INotifyPropertyChanged
         Refresh();
     }
 
-    /// <summary>Элементы панели для привязки к списку в UI.</summary>
-    public ObservableCollection<FileEntry> Items { get; } = [];
+    /// <summary>Элементы панели для привязки к списку в UI (обёртки <see cref="RowModel"/>).</summary>
+    public ObservableCollection<RowModel> Items { get; } = [];
+
+    /// <summary>Раскладка столбцов панелей (общая для обеих панелей).</summary>
+    public ColumnLayout Columns { get; } = new();
+
+    /// <summary>Правила подсветки имён файлов.</summary>
+    public IReadOnlyList<HighlightRule> HighlightRules { get; set; } = [];
 
     /// <summary>Текущий путь панели.</summary>
     public string CurrentPath => _model.CurrentPath;
@@ -41,14 +47,24 @@ public sealed class PanelViewModel : INotifyPropertyChanged
         RebuildItems(sorted);
     }
 
-    /// <summary>Пересобирает Items: «..» + отсортированные элементы.</summary>
+    /// <summary>Пересобирает Items: «..» + отсортированные элементы (с подсветкой).</summary>
     private void RebuildItems(IReadOnlyList<FileEntry> sorted)
     {
         Items.Clear();
         // Стиль Total Commander: «..» первым, если есть родительский каталог
         if (_model.HasParentDirectory)
-            Items.Add(FileEntry.ParentEntry);
-        foreach (var e in sorted) Items.Add(e);
+            Items.Add(Wrap(FileEntry.ParentEntry));
+        foreach (var e in sorted) Items.Add(Wrap(e));
+    }
+
+    /// <summary>Оборачивает элемент в строку панели с подсветкой по правилам.</summary>
+    private RowModel Wrap(FileEntry entry)
+    {
+        var row = new RowModel(entry);
+        var color = HighlightEvaluator.GetColor(entry, HighlightRules);
+        if (color is not null && Avalonia.Media.Color.TryParse(color, out var parsed))
+            row.Foreground = parsed;
+        return row;
     }
 
     /// <summary>Строка состояния панели (выделение, место).</summary>

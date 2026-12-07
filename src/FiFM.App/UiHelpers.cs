@@ -36,7 +36,7 @@ public static class UiHelpers
             input,
             Buttons(ok, cancel));
 
-        var accepted = await ShowModal(dialog);
+        var accepted = await ShowModal<bool>(dialog);
         return accepted == true ? input.Text : null;
     }
 
@@ -48,13 +48,32 @@ public static class UiHelpers
             new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 440 },
             Buttons(OkButton(dialog, result: true, content: "Да"), CancelButton(dialog)));
 
-        return await ShowModal(dialog) == true;
+        return await ShowModal<bool>(dialog) == true;
     }
 
     /// <summary>Спрашивает, перезаписывать ли существующие файлы в целевом каталоге.</summary>
     public static async Task<bool> ConfirmOverwrite(string destDir)
         => await Confirm("Копирование/перемещение",
             $"Целевой каталог: {destDir}\nПерезаписывать существующие файлы?");
+
+    /// <summary>
+    /// Запрашивает действие при перетаскивании без модификаторов (стиль TC):
+    /// «Копировать» / «Переместить» / отмена (null).
+    /// </summary>
+    public static async Task<DropAction?> ChooseCopyOrMove()
+    {
+        var (dialog, _) = CreateShell("Перетаскивание элементов");
+        var copy = new Button { Content = "Копировать", MinWidth = 100, IsDefault = true };
+        var move = new Button { Content = "Переместить", MinWidth = 100 };
+        var cancel = new Button { Content = "Отмена", MinWidth = 100, IsCancel = true };
+        copy.Click += (_, _) => dialog.Close(DropAction.Copy);
+        move.Click += (_, _) => dialog.Close(DropAction.Move);
+        dialog.Content = Body(
+            new TextBlock { Text = "Что сделать с перетаскиваемыми элементами?", TextWrapping = TextWrapping.Wrap, MaxWidth = 440 },
+            Buttons(copy, move, cancel));
+        var result = await ShowModal<DropAction>(dialog);
+        return result is DropAction da ? da : null;
+    }
 
     /// <summary>
     /// Просмотрщик текстовых файлов (F3): показывает содержимое в режиме только чтение.
@@ -76,7 +95,7 @@ public static class UiHelpers
         ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
         var dialog = CreateViewerShell(Path.GetFileName(path));
         dialog.Content = Body(box);
-        _ = ShowModal(dialog); // модально, результат не важен
+        _ = ShowModal<object>(dialog); // модально, результат не важен
     }
 
     /// <summary>
@@ -114,7 +133,7 @@ public static class UiHelpers
             FontFamily = MonoFont,
             MaxWidth = 560,
         });
-        _ = ShowModal(dialog);
+        _ = ShowModal<object>(dialog);
     }
 
     /// <summary>Читает начало файла как текст; помечает урезание больших файлов.</summary>
@@ -225,11 +244,11 @@ public static class UiHelpers
         as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
 
     /// <summary>Показывает диалог модально относительно главного окна.</summary>
-    private static async Task<bool?> ShowModal(Window dialog)
+    private static async Task<T?> ShowModal<T>(Window dialog)
     {
         var owner = Owner();
         // Диалоги всегда вызываются из главного окна; если его нет — отмена.
-        if (owner is null) return null;
-        return await dialog.ShowDialog<bool?>(owner);
+        if (owner is null) return default;
+        return await dialog.ShowDialog<T>(owner);
     }
 }

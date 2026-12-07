@@ -68,8 +68,51 @@ public sealed class MainViewModel
             _left.ShowHidden = true;
             _right.ShowHidden = true;
         }
+
+        // Восстанавливаем раскладку столбцов и правила подсветки из конфигурации
+        if (Config.Columns.Count > 0)
+        {
+            foreach (var panel in new[] { _left, _right })
+            {
+                foreach (var c in Config.Columns)
+                {
+                    var col = panel.Columns.Find(c.Kind);
+                    if (col is not null)
+                    {
+                        col.Title = c.Title;
+                        col.Width = c.Width;
+                        col.Visible = c.Visible;
+                    }
+                }
+                // Приводим порядок столбцов к сохранённому (перестановка)
+                for (int i = 0; i < Config.Columns.Count; i++)
+                {
+                    var kind = Config.Columns[i].Kind;
+                    var current = panel.Columns.FindIndex(kind);
+                    if (current > i) panel.Columns.Move(kind, i - current);
+                }
+            }
+        }
+        ApplyHighlightRules(Config.HighlightRules);
+
         _left.ApplySort();
         _right.ApplySort();
+    }
+
+    /// <summary>Применяет правила подсветки к обеим панелям и перестраивает списки.</summary>
+    public void ApplyHighlightRules(IReadOnlyList<HighlightRule> rules)
+    {
+        _left.HighlightRules = rules;
+        _right.HighlightRules = rules;
+        _left.Refresh();
+        _right.Refresh();
+    }
+
+    /// <summary>Перестраивает списки обеих панелей (после смены раскладки/подсветки).</summary>
+    public void RebuildPanels()
+    {
+        _left.Refresh();
+        _right.Refresh();
     }
 
     /// <summary>Каталог из конфигурации, если он существует; иначе — запасной.</summary>
@@ -89,6 +132,9 @@ public sealed class MainViewModel
         Config.Right.SortColumn = _right.SortColumn;
         Config.Right.SortDescending = _right.SortDirection == SortDirection.Descending;
         Config.ShowHidden = _left.ShowHidden;
+        // Сохраняем раскладку столбцов и правила подсветки
+        Config.Columns = _left.Columns.Columns.Select(c => c.Clone()).ToList();
+        Config.HighlightRules = _left.HighlightRules.Select(r => r.Clone()).ToList();
         ConfigStore?.Save(Config);
     }
 
@@ -112,6 +158,15 @@ public sealed class MainViewModel
 
     /// <summary>Файловая система, используемая панелями (для диалогов поиска).</summary>
     public IFileSystem FileSystem => _fs;
+
+    /// <summary>Операции с файлами (копирование/перемещение; для drag&drop).</summary>
+    public FileOperations Operations => _ops;
+
+    /// <summary>Показывает прогресс операции (открыт для обработчика drag&drop).</summary>
+    public void ReportProgressPublic(FileOperationProgress progress) => ReportProgress(progress);
+
+    /// <summary>Показывает результат операции в статус-баре (открыт для drag&drop).</summary>
+    public void ReportResultPublic(OperationResult result) => ReportResult(result);
 
     /// <summary>Открыть настройки приложения (F9); устанавливается окном.</summary>
     public Action? OpenSettingsDialog { get; set; }

@@ -1,7 +1,12 @@
 using System.Text;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using FiFM.Core;
@@ -25,6 +30,16 @@ public partial class MainWindow : Window
     private readonly StringBuilder _quickFilter = new();
     private DispatcherTimer? _quickFilterTimer;
     private bool _quickFilterCommitted; // текущее начало совпадает с фильтром
+
+    // Состояние drag&drop (межпанельное перетаскивание в стиле TC/MC)
+    private PanelViewModel? _dragSourcePanel;
+    private FileEntry? _dragCandidate;
+    private Point _dragStart;
+    private PointerPressedEventArgs? _dragPressedArgs; // для запуска DoDragDropAsync
+
+    /// <summary>Формат переносимых данных: массив путей FiFM (внутрипроцессный).</summary>
+    private static readonly DataFormat<string[]> FiFMPathsFormat =
+        DataFormat.CreateInProcessFormat<string[]>("FiFM/Paths");
 
     public MainWindow()
     {
@@ -67,9 +82,103 @@ public partial class MainWindow : Window
     {
         HookPanel(_vm.Left, LeftList, LeftPathBox, LeftFilterBox, LeftHiddenCheck);
         HookPanel(_vm.Right, RightList, RightPathBox, RightFilterBox, RightHiddenCheck);
+        BuildPanelColumns();
+        _vm.Left.Columns.Changed += BuildPanelColumns;
+        _vm.Right.Columns.Changed += BuildPanelColumns;
         _vm.UpdateAll();
         SyncSelectionFromUi();
     }
+
+    /// <summary>
+    /// Строит заголовки и шаблон элементов из раскладки столбцов
+    /// (динамические колонки в стиле TC «columns file»).
+    /// </summary>
+    private void BuildPanelColumns()
+    {
+        BuildPanelHeader(LeftHeaderGrid, _vm.Left);
+        BuildPanelHeader(RightHeaderGrid, _vm.Right);
+        var template = BuildRowTemplate();
+        LeftList.ItemTemplate = template;
+        RightList.ItemTemplate = template;
+    }
+
+    /// <summary>Создаёт шаблон строки панели: иконка + динамические столбцы.</summary>
+    private static FuncDataTemplate BuildRowTemplate()
+    {
+        // Снимок раскладки фиксируется при построении шаблона
+        var columns = _columnsSnapshot;
+        var kinds = columns.Select(c => c.Kind).ToArray();
+        return new FuncDataTemplate<RowModel>((row, _) =>
+        {
+            var grid = new Grid();
+            var defs = new ColumnDefinitions();
+            defs.Add(new ColumnDefinition { Width = new GridLength(24) }); // иконка
+            foreach (var col in columns)
+                defs.Add(new ColumnDefinition { Width = col.Width > 0
+                    ? new GridLength(col.Width) : new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions = defs;
+
+            grid.Children.Add(new TextBlock
+            {
+                Text = row.IconGlyph,
+            });
+            Grid.SetColumn(grid.Children[0], 0);
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                var cell = new TextBlock
+                {
+                    Text = row.ColumnText(kinds[i]),
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    Foreground = row.Foreground is { } fg ? new SolidColorBrush(fg) : null,
+                };
+                Grid.SetColumn(cell, i + 1);
+                grid.Children.Add(cell);
+            }
+            return grid;
+        });
+    }
+
+    // Снимок раскладки для построения шаблона (общий для обеих панелей)
+    private static IReadOnlyList<ColumnModel> _columnsSnapshot = [];
+
+    /// <summary>Строит заголовки одной панели по её раскладке (клик — сортировка).</summary>
+    private void BuildPanelHeader(Grid headerGrid, PanelViewModel panel)
+    {
+        headerGrid.Children.Clear();
+        var columns = panel.Columns.VisibleColumns.ToList();
+        _columnsSnapshot = columns;
+        var defs = new ColumnDefinitions();
+        defs.Add(new ColumnDefinition { Width = new GridLength(24) }); // под иконку
+        foreach (var col in columns)
+            defs.Add(new ColumnDefinition { Width = col.Width > 0
+                ? new GridLength(col.Width) : new GridLength(1, GridUnitType.Star) });
+        headerGrid.ColumnDefinitions = defs;
+
+        for (int i = 0; i < columns.Count; i++)
+        {
+            var col = columns[i];
+            var header = new TextBlock
+            {
+                Text = col.Title,
+                Cursor = Cursor.Parse("Hand"),
+                FontWeight = panel.SortColumn == SortColumnFor(col.Kind)
+                    ? FontWeight.Bold : FontWeight.Normal,
+            };
+            Grid.SetColumn(header, i + 1);
+            header.PointerPressed += (_, args) => OnSortHeaderClicked(col.Kind, panel, args);
+            headerGrid.Children.Add(header);
+        }
+    }
+
+    /// <summary>Соответствие столбца раскладки и столбца сортировки.</summary>
+    private static SortColumn SortColumnFor(ColumnKind kind) => kind switch
+    {
+        ColumnKind.Name => SortColumn.Name,
+        ColumnKind.Size => SortColumn.Size,
+        ColumnKind.Modified => SortColumn.Modified,
+        ColumnKind.Extension => SortColumn.Extension,
+        _ => SortColumn.Name, // атрибуты не сортируются — сортировка по имени
+    };
 
     /// <summary>Связывает ViewModel панели с её элементами управления.</summary>
     private void HookPanel(PanelViewModel vm, ListBox list, TextBox pathBox, TextBox filterBox, CheckBox hidden)
@@ -94,6 +203,11 @@ public partial class MainWindow : Window
         // Двойной клик — открыть/перейти в каталог
         list.DoubleTapped += (_, _) => OpenFromUi(list);
 
+        // Перетаскивание элементов между панелями (стиль TC/MC)
+        list.PointerMoved += OnListPointerMoved;
+        list.PointerReleased += OnListPointerReleased;
+        DragDrop.AddDropHandler(list, OnPanelDragDrop);
+        DragDrop.SetAllowDrop(list, true); // панель принимает перенос
         // Активная панель — та, куда пользователь кликнул или где фокус
         // (иначе F5/F6/Ctrl+C/V работают всегда в левую панель — баг)
         list.GotFocus += (_, _) => SetActivePanel(list);
@@ -119,28 +233,12 @@ public partial class MainWindow : Window
     /// </summary>
     private void OpenFromUi(ListBox list)
     {
-        if (list.SelectedItem is not FileEntry entry) return;
+        if ((list.SelectedItem as RowModel)?.Entry is not FileEntry entry) return;
         _vm.OpenEntry(entry);
         SyncSelectionFromUi();
     }
 
     // ===================== Курсор и выделение =====================
-
-    /// <summary>
-    /// Определяет панель под курсором при нажатии и синхронизирует
-    /// выделение ListBox с моделью панели (для горячих клавиш).
-    /// </summary>
-    private void OnListPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (sender is ListBox list)
-        {
-            // Клик делает панель активной до синхронизации выделения
-            SetActivePanel(list);
-            SyncSelectionFromUi();
-            // Открываем диалоги для активной панели
-            _vm.OpenPropertiesDialog = ShowActiveProperties;
-        }
-    }
 
     /// <summary>Обработка клавиш на списке: Enter, Space, быстрый фильтр.</summary>
     private void OnListKeyDown(object? sender, KeyEventArgs e)
@@ -151,7 +249,7 @@ public partial class MainWindow : Window
         // Enter — открыть выбранный элемент
         if (e.Key is Key.Enter or Key.Return)
         {
-            if (list.SelectedItem is FileEntry entry)
+            if ((list.SelectedItem as RowModel)?.Entry is FileEntry entry)
             {
                 _vm.OpenEntry(entry);
                 SyncSelectionFromUi();
@@ -161,7 +259,7 @@ public partial class MainWindow : Window
         }
 
         // Space — переключить выделение элемента (как в TC, без перехода вниз)
-        if (e.Key == Key.Space && list.SelectedItem is FileEntry item && !item.IsParent)
+        if (e.Key == Key.Space && (list.SelectedItem as RowModel) is { Entry: { } item } && !item.IsParent)
         {
             if (panel.Model.SelectedPaths.Contains(item.FullPath))
                 panel.Model.SelectedPaths.Remove(item.FullPath);
@@ -228,8 +326,8 @@ public partial class MainWindow : Window
         // Синхронизируем выделение: UI -> модель
         panel.Model.SelectedPaths.Clear();
         if (list.SelectedItems is { } sel)
-            foreach (var item in sel.OfType<FileEntry>())
-                panel.Model.SelectedPaths.Add(item.FullPath);
+            foreach (var item in sel.OfType<RowModel>())
+                panel.Model.SelectedPaths.Add(item.Entry.FullPath);
     }
 
     /// <summary>После навигации синхронизирует поля ввода панелей.</summary>
@@ -251,14 +349,10 @@ public partial class MainWindow : Window
 
     // ===================== Заголовки сортировки =====================
 
-    /// <summary>Клик по заголовку колонки: сортировка активной панели по столбцу.</summary>
-    private void OnSortHeaderClicked(object? sender, PointerPressedEventArgs e)
+    /// <summary>Клик по заголовку колонки: сортировка панели по столбцу.</summary>
+    private void OnSortHeaderClicked(ColumnKind kind, PanelViewModel panel, PointerPressedEventArgs e)
     {
-        if (sender is not TextBlock { Tag: string tag }) return;
-        if (!Enum.TryParse<SortColumn>(tag, out var column)) return;
-
-        // Определяем панель по курсору (заголовки левой/правой колонки)
-        var panel = IsLeftSide(e) ? _vm.Left : _vm.Right;
+        var column = SortColumnFor(kind);
         if (panel.SortColumn == column)
             panel.SortDirection = panel.SortDirection == SortDirection.Ascending
                 ? SortDirection.Descending : SortDirection.Ascending;
@@ -268,13 +362,7 @@ public partial class MainWindow : Window
             panel.SortDirection = SortDirection.Ascending;
         }
         _vm.UpdateAll();
-    }
-
-    /// <summary>Определяет, находится ли курсор в левой половине окна.</summary>
-    private bool IsLeftSide(PointerPressedEventArgs e)
-    {
-        var point = e.GetPosition(this);
-        return point.X < Bounds.Width / 2;
+        BuildPanelColumns(); // перерисовываем жирность заголовков
     }
 
     // ===================== Панель дисков =====================
@@ -338,6 +426,187 @@ public partial class MainWindow : Window
             : null;
         if (entry is not null)
             UiHelpers.ShowProperties(entry);
+    }
+
+    // ===================== Drag&drop (межпанельное перетаскивание) =====================
+
+    /// <summary>
+    /// Начало перетаскивания: запоминаем панель-источник и выделенное;
+    /// модификаторы (Ctrl/Shift) фиксируются нажатием кнопки мыши.
+    /// </summary>
+    private void OnListPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not ListBox list) return;
+
+        // Клик делает панель активной до синхронизации выделения
+        SetActivePanel(list);
+        SyncSelectionFromUi();
+        // Открываем диалоги для активной панели
+        _vm.OpenPropertiesDialog = ShowActiveProperties;
+
+        // Кандидат перетаскивания: нажатый элемент (если по нему нажата кнопка)
+        var point = e.GetCurrentPoint(list);
+        _dragCandidate = point.Properties.IsLeftButtonPressed
+            ? (list.SelectedItem as RowModel)?.Entry
+            : null;
+        _dragStart = point.Position;
+        _dragPressedArgs = e; // сохраняем для запуска переноса при перемещении
+
+        // Запоминаем источник перетаскивания (выделенные элементы панели)
+        _dragSourcePanel = ReferenceEquals(list, LeftList) ? _vm.Left : _vm.Right;
+    }
+
+    /// <summary>Перемещение с зажатой кнопкой: запускаем перенос выделенных элементов.</summary>
+    private void OnListPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (sender is not ListBox list || _dragCandidate is null || _dragCandidate.IsParent || _dragPressedArgs is null)
+            return;
+        // Порог перетаскивания: движение больше 5 пикселей от точки нажатия
+        var pos = e.GetPosition(list);
+        if (Math.Abs(pos.X - _dragStart.X) < 5 && Math.Abs(pos.Y - _dragStart.Y) < 5) return;
+
+        // Собираем пути: нажатый элемент + всё выделение этой же панели
+        var paths = new List<string>();
+        if (list.SelectedItems is { } selected)
+            foreach (var item in selected)
+                if (item is RowModel rm && !string.IsNullOrEmpty(rm.Entry.FullPath))
+                    paths.Add(rm.Entry.FullPath);
+        if (!_dragCandidate.IsParent && !paths.Contains(_dragCandidate.FullPath))
+            paths.Add(_dragCandidate.FullPath);
+        if (paths.Count == 0) return;
+
+        _dragCandidate = null; // один перенос за нажатие
+        // Формируем перенос данных (массив путей) и запускаем системный перенос
+        var transfer = new DataTransfer();
+        transfer.Add(DataTransferItem.Create(FiFMPathsFormat, paths.ToArray()));
+        _ = DragDrop.DoDragDropAsync(_dragPressedArgs, transfer, DragDropEffects.Copy | DragDropEffects.Move);
+        _dragPressedArgs = null;
+    }
+
+    /// <summary>Отпускание кнопки: сбрасываем кандидата перетаскивания.</summary>
+    private void OnListPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _dragCandidate = null;
+        _dragPressedArgs = null;
+    }
+
+    /// <summary>
+    /// Приём перетаскивания в панель: валидация и копирование/перемещение
+    /// элементов из другой панели (Ctrl — копировать, Shift — переместить).
+    /// </summary>
+    private void OnPanelDragDrop(object? sender, DragEventArgs e)
+    {
+        if (sender is not ListBox list) return;
+        var target = ReferenceEquals(list, LeftList) ? _vm.Left : _vm.Right;
+        var source = _dragSourcePanel;
+
+        // Копирование внутри одной панели не поддерживается — отмена
+        if (source is null || ReferenceEquals(source, target))
+        {
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        // Извлекаем пути из переносимых данных
+        string[]? paths = null;
+        foreach (var item in e.DataTransfer.Items)
+        {
+            if (item.TryGetRaw(FiFMPathsFormat) is string[] p)
+            {
+                paths = p;
+                break;
+            }
+        }
+        if (paths is null || paths.Length == 0)
+        {
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        // Валидация: нельзя бросать в себя/подкаталог источника
+        if (!DropPolicy.CanDrop(target.CurrentPath, paths))
+        {
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        // Выбор действия: Ctrl/Shift — по модификаторам, иначе — запрос пользователя
+        var action = DropPolicy.ActionFromModifiers(
+            e.KeyModifiers.HasFlag(KeyModifiers.Control),
+            e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+        _ = HandleDropAsync(target, paths, action);
+        e.DragEffects = DragDropEffects.Copy | DragDropEffects.Move;
+    }
+
+    /// <summary>Выполняет копирование/перемещение после дропа, спрашивая действие при необходимости.</summary>
+    private async Task HandleDropAsync(PanelViewModel target, string[] paths, DropAction action)
+    {
+        if (action == DropAction.Cancel)
+        {
+            // Без модификаторов: спрашиваем у пользователя (стиль TC)
+            var choice = await UiHelpers.ChooseCopyOrMove();
+            if (choice is null) return;
+            action = choice.Value;
+        }
+
+        var entries = paths.Select(ResolveEntryByPath).Where(x => x is not null).Select(x => x!).ToList();
+        if (entries.Count == 0) return;
+
+        var overwrite = await UiHelpers.ConfirmOverwrite(target.CurrentPath);
+        var result = action == DropAction.Move
+            ? _vm.Operations.Move(entries, target.CurrentPath, overwrite, _vm.ReportProgressPublic)
+            : _vm.Operations.Copy(entries, target.CurrentPath, overwrite, _vm.ReportProgressPublic);
+        _vm.ReportResultPublic(result);
+        _vm.UpdateAll();
+        SyncSelectionFromUi();
+    }
+
+    /// <summary>Создаёт FileEntry по пути (для приёма перетаскивания).</summary>
+    private static FileEntry? ResolveEntryByPath(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+                return new FileEntry { FullPath = path, Name = new DirectoryInfo(path).Name, IsDirectory = true };
+            if (File.Exists(path))
+            {
+                var fi = new FileInfo(path);
+                return new FileEntry
+                {
+                    FullPath = path,
+                    Name = fi.Name,
+                    Size = fi.Length,
+                    Modified = fi.LastWriteTime,
+                    Attributes = fi.Attributes,
+                };
+            }
+        }
+        catch (Exception) { /* недоступный путь — пропускаем */ }
+        return null;
+    }
+
+    // ===================== Диалоги: столбцы и подсветка =====================
+
+    /// <summary>Меню → Вид → Столбцы панелей…: настройка раскладки столбцов.</summary>
+    private void OnColumnsDialogClicked(object? sender, RoutedEventArgs e)
+    {
+        var dialog = new ColumnsDialog(_vm.Left.Columns)
+        {
+            // После применения перестраиваем заголовки и списки
+            Applied = () => { BuildPanelColumns(); _vm.RebuildPanels(); },
+        };
+        dialog.Show(this);
+    }
+
+    /// <summary>Меню → Вид → Подсветка имён…: редактирование правил подсветки.</summary>
+    private void OnHighlightDialogClicked(object? sender, RoutedEventArgs e)
+    {
+        var dialog = new HighlightRulesDialog(_vm)
+        {
+            // После применения применяем правила к панелям
+            Applied = () => { _vm.ApplyHighlightRules(_vm.Config.HighlightRules); _vm.CaptureConfig(); },
+        };
+        dialog.Show(this);
     }
 
     // ===================== Навигация и прочие обработчики =====================

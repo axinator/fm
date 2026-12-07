@@ -50,6 +50,12 @@ public sealed class AppConfig
     /// <summary>Настройки правой панели.</summary>
     public PanelConfig Right { get; set; } = new();
 
+    /// <summary>Правила подсветки имён файлов (стиль TC/MC «filehighlight»).</summary>
+    public List<HighlightRule> HighlightRules { get; set; } = [];
+
+    /// <summary>Раскладка столбцов панелей (порядок, видимость, заголовки).</summary>
+    public List<ColumnModel> Columns { get; set; } = [];
+
     /// <summary>Глубокая копия конфигурации (для редактирования в диалоге).</summary>
     public AppConfig Clone() => new()
     {
@@ -68,6 +74,8 @@ public sealed class AppConfig
             SortColumn = Right.SortColumn,
             SortDescending = Right.SortDescending,
         },
+        HighlightRules = HighlightRules.Select(r => r.Clone()).ToList(),
+        Columns = Columns.Select(c => c.Clone()).ToList(),
     };
 }
 
