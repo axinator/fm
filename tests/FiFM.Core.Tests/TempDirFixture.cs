@@ -27,10 +27,13 @@ public abstract class TempDirFixture : IDisposable
         return path;
     }
 
-    /// <summary>Создаёт файл с заданным содержимым и возвращает его путь.</summary>
+    /// <summary>Создаёт файл с заданным содержимым и возвращает его путь.
+    /// Промежуточные каталоги создаются автоматически.</summary>
     protected string MakeFile(string name, string content = "x")
     {
         var path = Path.GetFullPath(Path.Combine(Root, name));
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         File.WriteAllText(path, content);
         return path;
     }

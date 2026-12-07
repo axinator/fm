@@ -1,192 +1,312 @@
-using System.Collections.ObjectModel;
+using System.Collections.Generic;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.Media;
 using FiFM.Core;
 
 namespace FiFM.App;
 
 /// <summary>
-/// Диалог поиска файлов (Alt+F7) в стиле TC: маска, базовый каталог,
-/// подкаталоги, скрытые файлы, минимальный размер. Найденные элементы
-/// можно открыть (Enter/двойной клик) или скопировать в активную панель.
+/// Диалог поиска файлов (Alt+F7), Поиск 2.0 в стиле TC/MC: три вкладки —
+/// «По имени» (маска или регулярное выражение), «По содержимому» (текст в файлах,
+/// регистр, кодировки) и «Дубликаты» (размер → частичный хеш → полное сравнение).
+/// Результаты можно открыть (Enter/двойной клик) или скопировать в активную панель.
 /// </summary>
 public sealed class SearchDialog : Window
 {
     private readonly MainViewModel _vm;
     private readonly FileOperations _ops;
-    private readonly SearchService _search;
+    private readonly AdvancedSearchService _search;
     private readonly LauncherService _launcher = new(new SystemProcessStarter());
-
-    private readonly TextBox _mask = new() { Text = "*", MinWidth = 200 };
-    private readonly TextBox _root;
-    private readonly CheckBox _subdirs = new() { Content = "Искать в подкаталогах", IsChecked = true };
-    private readonly CheckBox _hidden = new() { Content = "Включая скрытые" };
-    private readonly TextBox _minSize = new() { Text = "0", MinWidth = 80 };
-    private readonly TextBlock _status = new();
-
-    private readonly ObservableCollection<HitView> _display = new();
-    private readonly List<SearchHit> _hits = new();
-    private readonly ListBox _results = new();
-
-    /// <summary>Обёртка результата для отображения в списке (список = 1:1 к _hits).</summary>
-    private sealed class HitView
-    {
-        public SearchHit Hit { get; init; } = null!;
-
-        /// <summary>Строка отображения: имя, размер, каталог.</summary>
-        public override string ToString() =>
-            $"{Hit.Entry.Name,-30} {FileEntry.FormatSize(Hit.Entry.Size),12}  {Hit.Directory}";
-    }
 
     public SearchDialog(MainViewModel vm, FileOperations ops)
     {
         _vm = vm;
         _ops = ops;
-        _search = new SearchService(vm.FileSystem);
-        _root = new TextBox { Text = vm.Active.CurrentPath, MinWidth = 320 };
+        _search = new AdvancedSearchService(vm.FileSystem);
 
         Title = "Поиск файлов (Alt+F7)";
-        Width = 640;
-        Height = 560;
+        Width = 760;
+        Height = 620;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        _results.DoubleTapped += (_, _) => OpenSelected();
-        _results.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Enter) { OpenSelected(); e.Handled = true; }
-        };
-        _results.ItemsSource = _display;
+        var root = vm.Active.CurrentPath;
+        var tabs = new TabControl();
+        tabs.Items.Add(new SearchPane(this, SearchMode.ByName, vm, ops, _search, _launcher, root).Build());
+        tabs.Items.Add(new SearchPane(this, SearchMode.ByContent, vm, ops, _search, _launcher, root).Build());
+        tabs.Items.Add(new SearchPane(this, SearchMode.Duplicates, vm, ops, _search, _launcher, root).Build());
 
-        var form = Form();
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            HorizontalAlignment = HorizontalAlignment.Right,
-        };
-
-        var start = Button("Найти", OnSearch);
-        var copyToPanel = Button("Копировать в панель", CopyToActive);
-        var close = Button("Закрыть", () => Close());
-        buttons.Children.Add(start);
-        buttons.Children.Add(copyToPanel);
-        buttons.Children.Add(close);
-
-        var panel = new StackPanel { Spacing = 10, Margin = new Thickness(14) };
-        panel.Children.Add(form);
-        panel.Children.Add(_results);
-        panel.Children.Add(_status);
-        panel.Children.Add(buttons);
-        Content = panel;
+        Content = tabs;
     }
 
-    /// <summary>Собирает форму параметров поиска.</summary>
-    private Control Form()
+    /// <summary>
+    /// Панель одного режима поиска: параметры, список результатов,
+    /// кнопки «Найти», «Копировать в панель» и обработка открытия.
+    /// </summary>
+    private sealed class SearchPane
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,80") };
+        private readonly SearchMode _mode;
+        private readonly Window _parent;
+        private readonly MainViewModel _vm;
+        private readonly FileOperations _ops;
+        private readonly AdvancedSearchService _search;
+        private readonly LauncherService _launcher;
 
-        var labels = new[]
+        private readonly TextBox _mask = new() { Text = "*", MinWidth = 160 };
+        private readonly CheckBox _regex = new() { Content = "Регулярное выражение" };
+        private readonly TextBox _content = new() { MinWidth = 160 };
+        private readonly CheckBox _caseSensitive = new() { Content = "Учитывать регистр" };
+        private readonly ComboBox _encoding = new() { MinWidth = 170 };
+        private readonly TextBox _root;
+        private readonly CheckBox _subdirs = new() { Content = "В подкаталогах", IsChecked = true };
+        private readonly CheckBox _hidden = new() { Content = "Скрытые файлы" };
+        private readonly TextBox _minSize = new() { Text = "0", MinWidth = 70 };
+        private readonly ListBox _results = new() { MinHeight = 240 };
+        private readonly List<AdvancedSearchHit> _hits = [];
+        private readonly TextBlock _status = new() { Margin = new Thickness(0, 6, 0, 0) };
+
+        public SearchPane(
+            Window parent, SearchMode mode, MainViewModel vm, FileOperations ops,
+            AdvancedSearchService search, LauncherService launcher, string rootPath)
         {
-            (Control)new TextBlock { Text = "Маска:" },
-            (Control)new TextBlock { Text = "Базовый каталог:" },
-            (Control)new TextBlock { Text = "Мин. размер (байт):" },
-        };
-        var controls = new Control[] { _mask, _root, _minSize };
-        for (var i = 0; i < labels.Length; i++)
-        {
-            Grid.SetRow(labels[i], i);
-            Grid.SetColumn(labels[i], 0);
-            labels[i].Margin = new Thickness(0, 4, 8, 0);
-            controls[i].Margin = new Thickness(0, 0, 0, 4);
+            _parent = parent;
+            _mode = mode;
+            _vm = vm;
+            _ops = ops;
+            _search = search;
+            _launcher = launcher;
+            _root = new TextBox { Text = rootPath, MinWidth = 300 };
+
+            _results.DoubleTapped += (_, _) => OpenSelected();
+            _results.KeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Enter) { OpenSelected(); e.Handled = true; }
+            };
+
+            BuildEncodingOptions();
         }
-        ((Control)_mask).Margin = new Thickness(0, 0, 12, 4);
-        Grid.SetRow(_subdirs, 3); Grid.SetColumn(_subdirs, 0); Grid.SetColumnSpan(_subdirs, 4);
-        Grid.SetRow(_hidden, 4); Grid.SetColumn(_hidden, 0); Grid.SetColumnSpan(_hidden, 4);
-        grid.Children.Add(labels[0]);
-        grid.Children.Add(labels[1]);
-        grid.Children.Add(labels[2]);
-        grid.Children.Add(controls[0]);
-        grid.Children.Add(controls[1]);
-        grid.Children.Add(controls[2]);
-        grid.Children.Add(_subdirs);
-        grid.Children.Add(_hidden);
-        return grid;
-    }
 
-    /// <summary>Создаёт кнопку с обработчиком.</summary>
-    private static Button Button(string text, Action action)
-    {
-        var b = new Button { Content = text, MinWidth = 110 };
-        b.Click += (_, _) => action();
-        return b;
-    }
-
-    /// <summary>Запускает поиск и отображает результаты.</summary>
-    private void OnSearch()
-    {
-        _hits.Clear();
-        _display.Clear();
-        if (!long.TryParse(_minSize.Text, out var minSize) || minSize < 0) minSize = 0;
-
-        var options = new SearchOptions
+        /// <summary>Собирает параметры кодировки для поиска по содержимому.</summary>
+        private void BuildEncodingOptions()
         {
-            Mask = string.IsNullOrWhiteSpace(_mask.Text) ? "*" : _mask.Text.Trim(),
-            Subdirectories = _subdirs.IsChecked == true,
-            ShowHidden = _hidden.IsChecked == true,
-            MinSize = minSize,
-        };
-
-        var result = _search.Search((_root.Text ?? "").Trim(), options);
-        _hits.AddRange(result.Hits);
-        foreach (var hit in result.Hits)
-            _display.Add(new HitView { Hit = hit });
-
-        _status.Text = result.Errors.Count == 0
-            ? $"Найдено: {result.Hits.Count}"
-            : $"Найдено: {result.Hits.Count}; пропущено ошибок доступа: {result.Errors.Count}";
-    }
-
-    /// <summary>Открывает выбранный результат: каталог — навигация, файл — запуск.</summary>
-    private void OpenSelected()
-    {
-        var index = _results.SelectedIndex;
-        if (index < 0 || index >= _hits.Count) return;
-        var hit = _hits[index];
-        if (hit.Entry.IsDirectory)
-        {
+            _encoding.Items.Clear();
+            _encoding.Items.Add(new EncodingItem("Определить автоматически", null));
+            _encoding.Items.Add(new EncodingItem("UTF-8", Encoding.UTF8));
+            _encoding.Items.Add(new EncodingItem("UTF-16 LE", Encoding.Unicode));
+            _encoding.Items.Add(new EncodingItem("UTF-16 BE", Encoding.BigEndianUnicode));
             try
             {
-                _vm.Active.Model.NavigateTo(hit.Directory);
-                _vm.UpdateAll();
+                _encoding.Items.Add(new EncodingItem("Windows-1251 (ANSI)", Encoding.GetEncoding(1251)));
             }
-            catch (DirectoryNotFoundException)
+            catch (Exception)
             {
-                _status.Text = "Каталог недоступен.";
+                // провайдер кодировок недоступен — пропускаем вариант
+            }
+            _encoding.SelectedIndex = 0;
+        }
+
+        /// <summary>Строит панель (форма + результаты + кнопки).</summary>
+        public Control Build()
+        {
+            var form = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 8) };
+
+            // Ряд 1: имя/маска (+regex) или текст поиска
+            var row1 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            if (_mode == SearchMode.ByContent)
+            {
+                row1.Children.Add(new TextBlock { Text = "Текст:", VerticalAlignment = VerticalAlignment.Center });
+                row1.Children.Add(_content);
+                row1.Children.Add(_caseSensitive);
+            }
+            else
+            {
+                row1.Children.Add(new TextBlock { Text = "Маска:", VerticalAlignment = VerticalAlignment.Center });
+                row1.Children.Add(_mask);
+                if (_mode == SearchMode.ByName) row1.Children.Add(_regex);
+            }
+            form.Children.Add(row1);
+
+            // Ряд 2: кодировка (только для поиска по содержимому)
+            if (_mode == SearchMode.ByContent)
+            {
+                var row2 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row2.Children.Add(new TextBlock { Text = "Кодировка:", VerticalAlignment = VerticalAlignment.Center });
+                row2.Children.Add(_encoding);
+                form.Children.Add(row2);
+            }
+
+            // Ряд 3: базовый каталог
+            var row3 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row3.Children.Add(new TextBlock { Text = "Каталог:", VerticalAlignment = VerticalAlignment.Center });
+            row3.Children.Add(_root);
+            form.Children.Add(row3);
+
+            // Ряд 4: подкаталоги, скрытые, мин. размер
+            var row4 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+            row4.Children.Add(_subdirs);
+            row4.Children.Add(_hidden);
+            row4.Children.Add(new TextBlock { Text = "Мин. размер (байт):", VerticalAlignment = VerticalAlignment.Center });
+            row4.Children.Add(_minSize);
+            form.Children.Add(row4);
+
+            var header = new TextBlock
+            {
+                Text = _mode switch
+                {
+                    SearchMode.ByName => "Поиск по имени файла (маска или регулярное выражение)",
+                    SearchMode.ByContent => "Поиск по содержимому файлов",
+                    _ => "Поиск дубликатов (одинаковое содержимое)",
+                },
+                FontWeight = Avalonia.Media.FontWeight.Bold,
+                Margin = new Thickness(0, 0, 0, 6),
+            };
+
+            var buttons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 8, 0, 0),
+            };
+            buttons.Children.Add(MakeButton("Найти", Run));
+            buttons.Children.Add(MakeButton("Копировать в панель", CopyToActive));
+            buttons.Children.Add(MakeButton("Закрыть", () => _parent.Close()));
+
+            var panel = new StackPanel { Margin = new Thickness(14), Spacing = 4 };
+            panel.Children.Add(header);
+            panel.Children.Add(form);
+            panel.Children.Add(_results);
+            panel.Children.Add(_status);
+            panel.Children.Add(buttons);
+            return new TabItem { Header = HeaderText(), Content = panel };
+        }
+
+        /// <summary>Заголовок вкладки.</summary>
+        private string HeaderText() => _mode switch
+        {
+            SearchMode.ByName => "По имени",
+            SearchMode.ByContent => "По содержимому",
+            _ => "Дубликаты",
+        };
+
+        /// <summary>Создаёт кнопку с обработчиком.</summary>
+        private static Button MakeButton(string text, Action action)
+        {
+            var b = new Button { Content = text, MinWidth = 120 };
+            b.Click += (_, _) => action();
+            return b;
+        }
+
+        /// <summary>Запускает поиск и отображает результаты.</summary>
+        private void Run()
+        {
+            _hits.Clear();
+            _results.Items.Clear();
+
+            var options = new AdvancedSearchOptions
+            {
+                Mode = _mode,
+                Mask = string.IsNullOrWhiteSpace(_mask.Text) ? "*" : _mask.Text.Trim(),
+                UseRegex = _mode == SearchMode.ByName && _regex.IsChecked == true,
+                Subdirectories = _subdirs.IsChecked == true,
+                ShowHidden = _hidden.IsChecked == true,
+                MinSize = ParseMinSize(),
+                ContentText = _mode == SearchMode.ByContent
+                    ? (string.IsNullOrWhiteSpace(_content.Text) ? null : _content.Text)
+                    : null,
+                CaseSensitive = _caseSensitive.IsChecked == true,
+                Encoding = _mode == SearchMode.ByContent ? SelectedEncoding() : null,
+            };
+
+            try
+            {
+                var result = _search.Search((_root.Text ?? "").Trim(), options);
+                _hits.AddRange(result.Hits);
+                foreach (var hit in result.Hits)
+                    _results.Items.Add(new HitView { Hit = hit });
+
+                var matchCount = _hits.Count;
+                _status.Text = result.Errors.Count == 0
+                    ? $"Найдено: {matchCount}"
+                    : $"Найдено: {matchCount}; пропущено ошибок доступа: {result.Errors.Count}";
+            }
+            catch (ArgumentException ex)
+            {
+                _status.Text = ex.Message;
             }
         }
-        else
+
+        /// <summary>Читает минимальный размер из поля (0 при ошибке).</summary>
+        private long ParseMinSize()
+            => long.TryParse(_minSize.Text, out var v) && v >= 0 ? v : 0;
+
+        /// <summary>Возвращает выбранную кодировку или null (авто).</summary>
+        private Encoding? SelectedEncoding()
+            => _encoding.SelectedItem is EncodingItem item ? item.Encoding : null;
+
+        /// <summary>Открывает выбранный результат: каталог — навигация, файл — запуск.</summary>
+        private void OpenSelected()
         {
-            _launcher.OpenFile(hit.FullPath);
+            var index = _results.SelectedIndex;
+            if (index < 0 || index >= _hits.Count) return;
+            var hit = _hits[index];
+            if (hit.Entry.IsDirectory)
+            {
+                try
+                {
+                    _vm.Active.Model.NavigateTo(hit.Directory);
+                    _vm.UpdateAll();
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    _status.Text = "Каталог недоступен.";
+                }
+            }
+            else
+            {
+                _launcher.OpenFile(hit.FullPath);
+            }
         }
-    }
 
-    /// <summary>Копирует выбранные найденные элементы в активный каталог.</summary>
-    private void CopyToActive()
-    {
-        var entries = (_results.SelectedItems is { } sel
-                ? sel.OfType<HitView>()
-                : Enumerable.Empty<HitView>())
-            .Select(v => v.Hit.Entry)
-            .ToList();
-        if (entries.Count == 0) return;
+        /// <summary>Копирует выбранные найденные элементы в активный каталог.</summary>
+        private void CopyToActive()
+        {
+            var entries = (_results.SelectedItems is { } sel
+                    ? sel.OfType<HitView>()
+                    : Enumerable.Empty<HitView>())
+                .Select(v => v.Hit.Entry)
+                .ToList();
+            if (entries.Count == 0) return;
 
-        var result = _ops.Copy(entries, _vm.Active.CurrentPath, false, null);
-        _status.Text = result.Succeeded
-            ? $"Скопировано: {result.ProcessedCount}"
-            : $"Ошибок: {result.Errors.Count}";
-        _vm.UpdateAll();
+            var result = _ops.Copy(entries, _vm.Active.CurrentPath, false, null);
+            _status.Text = result.Succeeded
+                ? $"Скопировано: {result.ProcessedCount}"
+                : $"Ошибок: {result.Errors.Count}";
+            _vm.UpdateAll();
+        }
+
+        /// <summary>Элемент списка кодировок (имя + Encoding).</summary>
+        private sealed class EncodingItem
+        {
+            public string Name { get; }
+            public Encoding? Encoding { get; }
+            public EncodingItem(string name, Encoding? encoding) => (Name, Encoding) = (name, encoding);
+            public override string ToString() => Name;
+        }
+
+        /// <summary>Обёртка результата для отображения в списке.</summary>
+        private sealed class HitView
+        {
+            public AdvancedSearchHit Hit { get; init; } = null!;
+
+            /// <summary>Строка отображения: имя, размер, каталог, доп. информация.</summary>
+            public override string ToString()
+            {
+                var info = Hit.MatchInfo is null ? "" : $"  [{Hit.MatchInfo}]";
+                return $"{Hit.Entry.Name,-30} {FileEntry.FormatSize(Hit.Entry.Size),12}  {Hit.Directory}{info}";
+            }
+        }
     }
 }

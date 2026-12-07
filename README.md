@@ -13,7 +13,9 @@ Norton/Total Commander-клинов. Стек: **.NET 11 + Avalonia UI** (Window
 - Создание каталогов и файлов, переименование (F2), удаление (F8)
 - Копирование (F5) и перемещение (F6) с подтверждением перезаписи
 - Просмотр (F3), свойства файла (Alt+Enter), контекстное меню правой кнопкой
-- Поиск файлов (Alt+F7): маска, подкаталоги, минимальный размер, копирование результатов
+- Поиск файлов 2.0 (Alt+F7): три вкладки — по имени (маска/regex),
+  по содержимому (текст, регистр, кодировки), дубликаты
+  (размер → частичный хеш → полное сравнение); копирование результатов
 - Архивы как папки: просмотр содержимого ZIP/GZ/TAR прямо в панели,
   извлечение файла двойным щелчком (стиль TC/MC «архивы как папки»)
 - Массовое переименование (Ctrl+M) с предпросмотром плана по шаблону `{n}`/`{name}`/`{ext}`
@@ -56,7 +58,12 @@ fm/
 │   │   ├── FileOperations.cs     копирование/перемещение/удаление
 │   │   ├── EntrySorter.cs        сортировка списков
 │   │   ├── InternalClipboard.cs  внутренний буфер обмена
-│   │   ├── SearchService.cs      поиск файлов (Alt+F7)
+│   │   ├── AdvancedSearchService.cs поиск 2.0: маска/regex, содержимое, дубликаты
+│   │   ├── DirectoryTree.cs      дерево каталогов (Ctrl+B)
+│   │   ├── Hotlist.cs            горячий список каталогов (Ctrl+T)
+│   │   ├── DirectoryComparator.cs сравнение каталогов (синхронизация)
+│   │   ├── FileSync.cs           план и выполнение синхронизации (F10)
+│   │   ├── FileDiff.cs           построчный diff (LCS, Ctrl+Shift+D)
 │   │   ├── MultiRenamePlanner.cs массовое переименование (Ctrl+M)
 │   │   ├── DriveService.cs       список дисков, переключение (Ctrl+PgUp/PgDn)
 │   │   ├── AppConfig.cs          конфигурация + JSON-хранилище (IConfigStore)
@@ -96,7 +103,11 @@ dotnet run --project src/FiFM.App   # запуск приложения
 | Операции | FileOperationsTests (копирование/перемещение/удаление, коллизии, прогресс) |
 | Сортировка и форматирование | EntrySorterTests, FileEntryTests |
 | Буфер обмена | InternalClipboardTests |
-| Поиск файлов | SearchServiceTests (маски, подкаталоги, размер, отмена) |
+| Поиск файлов | AdvancedSearchTests (маски/regex, содержимое, дубликаты, кодировки) |
+| Архивы | ArchiveTests, PanelModelArchiveTests (zip/gz/tar как папки) |
+| Дерево и hotlist | DirectoryTreeTests, HotlistTests |
+| Синхронизация и diff | SyncTests (компаратор/план/исполнение), FileDiffTests (LCS) |
+| Столбцы и подсветка | ColumnLayoutTests, HighlightRuleTests, DropPolicyTests |
 | Массовое переименование | MultiRenamePlannerTests (шаблоны, ошибки, применение) |
 | Диски | DriveServiceTests (поиск диска, циклическое переключение) |
 | Конфигурация | AppConfigTests (round-trip JSON, дефолты, повреждённый файл) |
