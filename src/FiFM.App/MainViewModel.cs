@@ -215,6 +215,12 @@ public sealed class MainViewModel
     /// <summary>Открыть диалог сравнения файлов (Ctrl+Shift+D).</summary>
     public Action? OpenDiffDialog { get; set; }
 
+    /// <summary>Открыть просмотрщик файла (F3); устанавливается окном.</summary>
+    public Action<string>? OpenViewerDialog { get; set; }
+
+    /// <summary>Открыть редактор файла (F4); устанавливается окном.</summary>
+    public Action<string>? OpenEditorDialog { get; set; }
+
     // ============================ Команды ============================
 
     /// <summary>Перейти в родительский каталог (Backspace).</summary>
@@ -312,19 +318,20 @@ public sealed class MainViewModel
     /// <summary>Открыть терминал в активном каталоге.</summary>
     public ICommand TerminalCommand => new RelayCommand(() => _launcher.OpenTerminal(Active.CurrentPath));
 
-    /// <summary>Просмотр текстового файла (F3).</summary>
+    /// <summary>Просмотр файла (F3): внутренний просмотрщик с вкладками.</summary>
     public ICommand ViewCommand => new RelayCommand(() =>
     {
         var entry = GetSingleSelected();
         if (entry is null || entry.IsDirectory) return;
-        UiHelpers.ShowTextViewer(entry.FullPath);
+        OpenViewerDialog?.Invoke(entry.FullPath);
     });
 
-    /// <summary>Редактировать в приложении по умолчанию (F4).</summary>
+    /// <summary>Редактировать файл (F4): внутренний редактор с Ctrl+S.</summary>
     public ICommand EditCommand => new RelayCommand(() =>
     {
         var entry = GetSingleSelected();
-        if (entry is not null && !entry.IsDirectory) _launcher.OpenFile(entry.FullPath);
+        if (entry is null || entry.IsDirectory) return;
+        OpenEditorDialog?.Invoke(entry.FullPath);
     });
 
     /// <summary>Свойства выделенного элемента (Alt+Enter).</summary>

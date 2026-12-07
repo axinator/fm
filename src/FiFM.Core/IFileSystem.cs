@@ -47,6 +47,12 @@ public interface IFileSystem
 
     /// <summary>Чтение содержимого файла целиком в байтах.</summary>
     byte[] ReadAllBytes(string path);
+
+    /// <summary>Запись байтов в файл (создаёт/перезаписывает).</summary>
+    void WriteAllBytes(string path, byte[] data);
+
+    /// <summary>Запись текста в файл (создаёт/перезаписывает).</summary>
+    void WriteAllText(string path, string text);
 }
 
 /// <summary>Опции отображения содержимого каталога.</summary>

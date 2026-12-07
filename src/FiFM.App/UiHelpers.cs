@@ -1,24 +1,19 @@
-using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Controls.Primitives;
 using FiFM.Core;
 
 namespace FiFM.App;
 
 /// <summary>
-/// Вспомогательные диалоги UI: ввод текста, подтверждение «Да/Нет»,
-/// просмотр текстового файла (F3) и свойства элемента (Alt+Enter).
-/// Кнопка OK закрывает окно результатом true, «Отмена»/Esc — false.
+/// Вспомогательные диалоги FiFM: ввод текста, подтверждение «Да/Нет», выбор действия,
+/// свойства элемента (Alt+Enter). Кнопка OK закрывает окно результатом true,
+/// «Отмена»/Esc — false.
 /// </summary>
 public static class UiHelpers
 {
-    /// <summary>Максимальный объём текста, отображаемого просмотрщиком (256 КБ).</summary>
-    private const int ViewerMaxBytes = 256 * 1024;
-
     /// <summary>Шрифт с моноширинным начертанием для просмотра/свойств.</summary>
     private static readonly FontFamily MonoFont = new("Cascadia Mono, Consolas, DejaVu Sans Mono, monospace");
 
@@ -101,29 +96,6 @@ public static class UiHelpers
     }
 
     /// <summary>
-    /// Просмотрщик текстовых файлов (F3): показывает содержимое в режиме только чтение.
-    /// Файлы больше 256 КБ отображаются урезанными.
-    /// </summary>
-    public static void ShowTextViewer(string path)
-    {
-        var text = ReadTextPreview(path, out var truncated);
-        var box = new TextBox
-        {
-            Text = text,
-            IsReadOnly = true,
-            AcceptsReturn = true,
-            FontFamily = MonoFont,
-            Width = 720,
-            Height = 480,
-        };
-        ScrollViewer.SetHorizontalScrollBarVisibility(box, ScrollBarVisibility.Auto);
-        ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
-        var dialog = CreateViewerShell(Path.GetFileName(path));
-        dialog.Content = Body(box);
-        _ = ShowModal<object>(dialog); // модально, результат не важен
-    }
-
-    /// <summary>
     /// Диалог свойств элемента (Alt+Enter): имя, путь, тип, размер
     /// (для каталога — рекурсивный подсчёт), дата изменения, атрибуты.
     /// </summary>
@@ -159,30 +131,6 @@ public static class UiHelpers
             MaxWidth = 560,
         });
         _ = ShowModal<object>(dialog);
-    }
-
-    /// <summary>Читает начало файла как текст; помечает урезание больших файлов.</summary>
-    private static string ReadTextPreview(string path, out bool truncated)
-    {
-        truncated = false;
-        try
-        {
-            var length = new FileInfo(path).Length;
-            var read = Math.Min(length, ViewerMaxBytes);
-            truncated = length > ViewerMaxBytes;
-            var buffer = new byte[read];
-            using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            stream.ReadExactly(buffer);
-            // Кодировка по умолчанию системы — компромисс для смешанных файлов
-            var text = OperatingSystem.IsWindows()
-                ? Encoding.Default.GetString(buffer)
-                : Encoding.UTF8.GetString(buffer);
-            return truncated ? text + "\n\n... файл урезан для просмотра (показаны первые 256 КБ)" : text;
-        }
-        catch (Exception ex)
-        {
-            return $"Не удалось прочитать файл: {ex.Message}";
-        }
     }
 
     /// <summary>Рекурсивно считает размер и число элементов каталога.</summary>

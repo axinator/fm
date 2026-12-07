@@ -132,6 +132,12 @@ public sealed class RealFileSystem : IFileSystem
     /// <inheritdoc />
     public byte[] ReadAllBytes(string path) => File.ReadAllBytes(path);
 
+    /// <inheritdoc />
+    public void WriteAllBytes(string path, byte[] data) => File.WriteAllBytes(path, data);
+
+    /// <inheritdoc />
+    public void WriteAllText(string path, string text) => File.WriteAllText(path, text);
+
     /// <summary>Скрытость каталога: атрибут Hidden (Windows) или имя с точки (Unix).</summary>
     private static bool IsHiddenOnPlatform(FileSystemInfo info)
         => (info.Attributes & FileAttributes.Hidden) != 0

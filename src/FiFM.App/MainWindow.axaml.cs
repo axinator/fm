@@ -72,6 +72,8 @@ public partial class MainWindow : Window
         _vm.OpenHotlistDialog = ShowHotlistDialog;
         _vm.OpenSyncDialog = ShowSyncDialog;
         _vm.OpenDiffDialog = ShowDiffDialog;
+        _vm.OpenViewerDialog = ShowViewerDialog;
+        _vm.OpenEditorDialog = ShowEditorDialog;
 
         // Применяем сохранённую тему оформления при старте
         ThemeHelper.Apply(_vm.Config.Theme);
@@ -822,6 +824,22 @@ public partial class MainWindow : Window
         }
         var dialog = new DiffDialog(_fs, pair.Value.Left, pair.Value.Right);
         await dialog.ShowDialog(this);
+    }
+
+    /// <summary>Просмотрщик файла (F3): вкладки текст/hex/картинка.</summary>
+    private async void ShowViewerDialog(string path)
+    {
+        var dialog = new ViewerDialog(path);
+        await dialog.ShowDialog(this);
+    }
+
+    /// <summary>Редактор файла (F4): правка текста с сохранением по Ctrl+S.</summary>
+    private async void ShowEditorDialog(string path)
+    {
+        var dialog = new EditorDialog(_fs, path);
+        await dialog.ShowDialog(this);
+        // После закрытия редактора обновляем панель (мог измениться размер файла)
+        _vm.RefreshCommand.Execute(null);
     }
 
     /// <summary>Обработчик пункта меню «Выход» (конфигурация сохранится в Closing).</summary>
