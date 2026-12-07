@@ -128,10 +128,16 @@ UI → xUnit-тесты на каждую функцию → комментар�
 - UI: «Подключиться к серверу» (хост, протокол, логин), подключение в панель.
 - Тесты: с мок-провайдером ФС (list/copy/delete/переименование через интерфейс).
 
-### Этап 14 — Права файлов и атрибуты (аналог MC chmod/chown)
-- Ядро: `PermissionsService` (chmod на Unix: владелец/группа/биты; на Windows: атрибуты,
-  NTFS-права через DirectorySecurity — опционально), диалог редактирования бит.
-- Тесты: парсинг/формат бит (rwx), изменение через мок-FileSystem.
+### Этап 14 — Права файлов и атрибуты (аналог MC chmod/chown) — завершён
+- Ядро: `UnixPermissions`/`UnixPermissionBits` (разбор/формат «755» и
+  «rwxr-xr-x», FromMode, TryParse), `PermissionsService` (Get/Set через
+  `IFileSystem.SupportsUnixPermissions`/`GetUnixMode`/`SetUnixMode`);
+  реализация прав: FTP (MLSD Chmod + SITE CHMOD), SFTP (атрибуты SSH.NET
+  + ChangePermissions), InMemoryFileSystem (режимы в move/copy/delete).
+- UI: диалог «Права файла…» (чекбоксы r/w/x + восьмеричное поле,
+  символьный предпросмотр), меню «Файлы» и контекстное меню.
+- Тесты: PermissionsTests — разбор/формат, сервис, распространение прав
+  при move/copy, ограничение для ФС без поддержки; всего 332 теста.
 
 ### Этап 15 — UI-современность: drag&drop, столбцы, подсветка (аналог TC/ MC Look&Feel)
 - Drag&drop из FiFM в панель и обратно; модификаторы Ctrl/Shift при drop.
