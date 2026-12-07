@@ -66,6 +66,8 @@ public partial class MainWindow : Window
         _vm.OpenSettingsDialog = ShowSettings;
         _vm.OpenTreeDialog = ShowTreeDialog;
         _vm.OpenHotlistDialog = ShowHotlistDialog;
+        _vm.OpenSyncDialog = ShowSyncDialog;
+        _vm.OpenDiffDialog = ShowDiffDialog;
 
         // Применяем сохранённую тему оформления при старте
         ThemeHelper.Apply(_vm.Config.Theme);
@@ -718,6 +720,28 @@ public partial class MainWindow : Window
             _vm.NavigateToPath(path);
         else
             _vm.CaptureConfig(); // сохраняем изменения hotlist (добавление/удаление)
+    }
+
+    /// <summary>Диалог синхронизации каталогов (F10): сравнение панелей и копирование.</summary>
+    private async void ShowSyncDialog()
+    {
+        var dialog = new SyncDialog(_fs, _vm.Left.Model.CurrentPath, _vm.Right.Model.CurrentPath);
+        await dialog.ShowDialog(this);
+        // После синхронизации обновляем обе панели
+        _vm.RefreshCommand.Execute(null);
+    }
+
+    /// <summary>Диалог сравнения файлов (Ctrl+Shift+D): выделенный файл и одноимённый в другом каталоге.</summary>
+    private async void ShowDiffDialog()
+    {
+        var pair = _vm.GetDiffPair();
+        if (pair is null)
+        {
+            _vm.Active.StatusText = "Выделите файл, который есть в обоих каталогах";
+            return;
+        }
+        var dialog = new DiffDialog(_fs, pair.Value.Left, pair.Value.Right);
+        await dialog.ShowDialog(this);
     }
 
     /// <summary>Обработчик пункта меню «Выход» (конфигурация сохранится в Closing).</summary>

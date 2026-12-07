@@ -38,6 +38,8 @@
         <KeyBinding Gesture="Back" Command="{Binding UpCommand}" />
         <KeyBinding Gesture="Tab" Command="{Binding SwitchPanelCommand}" />
         <KeyBinding Gesture="Ctrl+R" Command="{Binding RefreshCommand}" />
+        <KeyBinding Gesture="F10" Command="{Binding SyncCommand}" />
+        <KeyBinding Gesture="Ctrl+Shift+D" Command="{Binding DiffCommand}" />
         <KeyBinding Gesture="F9" Command="{Binding SettingsCommand}" />
         <KeyBinding Gesture="Alt+F4" Command="{Binding ExitCommand}" />
     </Window.KeyBindings>
@@ -64,6 +66,8 @@
             <MenuItem Header="Удалить (F8)" Command="{Binding DeleteCommand}" />
             <Separator />
             <MenuItem Header="Поиск (Alt+F7)" Command="{Binding SearchCommand}" />
+            <MenuItem Header="Сравнить файлы… (Ctrl+Shift+D)" Command="{Binding DiffCommand}" />
+            <MenuItem Header="Синхронизация каталогов… (F10)" Command="{Binding SyncCommand}" />
             <MenuItem Header="Свойства (Alt+Enter)" Command="{Binding PropertiesCommand}" />
         </ContextMenu>
     </Window.ContextMenu>
@@ -83,6 +87,9 @@
                 <Separator />
                 <MenuItem Header="Поиск файлов… (Alt+F7)" Command="{Binding SearchCommand}" />
                 <MenuItem Header="Массовое переименование… (Ctrl+M)" Command="{Binding MultiRenameCommand}" />
+                <Separator />
+                <MenuItem Header="Сравнение файлов… (Ctrl+Shift+D)" Command="{Binding DiffCommand}" />
+                <MenuItem Header="Синхронизация каталогов… (F10)" Command="{Binding SyncCommand}" />
             </MenuItem>
             <MenuItem Header="Вид">
                 <MenuItem Header="Дерево каталогов… (Ctrl+B)" Command="{Binding TreeCommand}" />

@@ -1,0 +1,139 @@
+namespace FiFM.Core;
+
+/// <summary>Направление синхронизации каталогов.</summary>
+public enum SyncDirection
+{
+    /// <summary>Копировать из левого каталога в правый.</summary>
+    LeftToRight,
+
+    /// <summary>Копировать из правого каталога в левый.</summary>
+    RightToLeft,
+
+    /// <summary>Синхронизировать в обе стороны (новее — в более старую сторону).</summary>
+    Both,
+}
+
+/// <summary>Действие плана синхронизации для одного элемента.</summary>
+public enum SyncAction
+{
+    /// <summary>Пропустить элемент.</summary>
+    Skip,
+
+    /// <summary>Скопировать из левого каталога в правый.</summary>
+    CopyLeftToRight,
+
+    /// <summary>Скопировать из правого каталога в левый.</summary>
+    CopyRightToLeft,
+}
+
+/// <summary>Элемент плана синхронизации.</summary>
+public sealed record SyncPlanEntry(SyncDiffItem Item, SyncAction Action);
+
+/// <summary>
+/// Построение плана синхронизации из результатов сравнения
+/// (аналог TC Sync dirs: направление и правила копирования).
+/// </summary>
+public static class FileSyncPlanner
+{
+    /// <summary>
+    /// Строит план: для каждого элемента сравнения выбирает действие
+    /// в зависимости от направления и состояния.
+    /// </summary>
+    public static IReadOnlyList<SyncPlanEntry> Plan(
+        IReadOnlyList<SyncDiffItem> items, SyncDirection direction)
+    {
+        var plan = new List<SyncPlanEntry>(items.Count);
+        foreach (var item in items)
+        {
+            var action = ActionFor(item, direction);
+            if (action != SyncAction.Skip)
+                plan.Add(new SyncPlanEntry(item, action));
+        }
+        return plan;
+    }
+
+    /// <summary>Выбирает действие для одного элемента согласно направлению.</summary>
+    private static SyncAction ActionFor(SyncDiffItem item, SyncDirection direction)
+        => (item.State, direction) switch
+        {
+            // Идентичные элементы никогда не копируем
+            (SyncItemState.Identical, _) => SyncAction.Skip,
+
+            // Только слева: копируем вправо (L→R или обе стороны)
+            (SyncItemState.OnlyLeft, SyncDirection.LeftToRight) => SyncAction.CopyLeftToRight,
+            (SyncItemState.OnlyLeft, SyncDirection.Both) => SyncAction.CopyLeftToRight,
+            (SyncItemState.OnlyLeft, SyncDirection.RightToLeft) => SyncAction.Skip,
+
+            // Только справа: копируем влево (R→L или обе стороны)
+            (SyncItemState.OnlyRight, SyncDirection.RightToLeft) => SyncAction.CopyRightToLeft,
+            (SyncItemState.OnlyRight, SyncDirection.Both) => SyncAction.CopyRightToLeft,
+            (SyncItemState.OnlyRight, SyncDirection.LeftToRight) => SyncAction.Skip,
+
+            // Отличаются: в одну сторону — копируем по направлению;
+            // в обе стороны — новее выигрывает; при равенстве времени побеждает левый
+            (SyncItemState.Differs, SyncDirection.LeftToRight) => SyncAction.CopyLeftToRight,
+            (SyncItemState.Differs, SyncDirection.RightToLeft) => SyncAction.CopyRightToLeft,
+            (SyncItemState.Differs, SyncDirection.Both) =>
+                item.RightModified > item.LeftModified
+                    ? SyncAction.CopyRightToLeft
+                    : SyncAction.CopyLeftToRight,
+
+            _ => SyncAction.Skip,
+        };
+}
+
+/// <summary>
+/// Выполнение плана синхронизации через <see cref="IFileSystem"/>:
+/// создаёт каталоги, копирует файлы с перезаписью.
+/// </summary>
+public sealed class FileSyncExecutor
+{
+    private readonly IFileSystem _fs;
+
+    public FileSyncExecutor(IFileSystem fs) => _fs = fs;
+
+    /// <summary>
+    /// Выполняет план: для каждой записи копирует источник в приёмник.
+    /// Возвращает результат с количеством выполненных действий и ошибками.
+    /// </summary>
+    public OperationResult Execute(
+        string leftDir, string rightDir, IReadOnlyList<SyncPlanEntry> plan,
+        Action<FileOperationProgress>? progress = null)
+    {
+        var errors = new List<string>();
+        int done = 0;
+
+        for (int i = 0; i < plan.Count; i++)
+        {
+            var entry = plan[i];
+            progress?.Invoke(new FileOperationProgress(i, plan.Count, entry.Item.RelativePath));
+
+            var (source, dest) = entry.Action == SyncAction.CopyLeftToRight
+                ? (Path.Combine(leftDir, entry.Item.RelativePath), Path.Combine(rightDir, entry.Item.RelativePath))
+                : (Path.Combine(rightDir, entry.Item.RelativePath), Path.Combine(leftDir, entry.Item.RelativePath));
+
+            try
+            {
+                if (entry.Item.IsDirectory)
+                {
+                    _fs.CreateDirectory(dest);
+                }
+                else
+                {
+                    // Создаём промежуточные каталоги приёмника
+                    var destDir = Path.GetDirectoryName(dest);
+                    if (!string.IsNullOrEmpty(destDir)) _fs.CreateDirectory(destDir);
+                    _fs.CopyFile(source, dest, overwrite: true);
+                }
+                done++;
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"{entry.Item.RelativePath}: {ex.Message}");
+            }
+        }
+
+        progress?.Invoke(new FileOperationProgress(plan.Count, plan.Count, string.Empty));
+        return errors.Count == 0 ? OperationResult.Ok(done) : OperationResult.Fail(done, errors);
+    }
+}

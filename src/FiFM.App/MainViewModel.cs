@@ -197,6 +197,12 @@ public sealed class MainViewModel
     /// <summary>Открыть диалог горячего списка (Ctrl+T).</summary>
     public Action? OpenHotlistDialog { get; set; }
 
+    /// <summary>Открыть диалог синхронизации каталогов (F10).</summary>
+    public Action? OpenSyncDialog { get; set; }
+
+    /// <summary>Открыть диалог сравнения файлов (Ctrl+Shift+D).</summary>
+    public Action? OpenDiffDialog { get; set; }
+
     // ============================ Команды ============================
 
     /// <summary>Перейти в родительский каталог (Backspace).</summary>
@@ -326,6 +332,26 @@ public sealed class MainViewModel
 
     /// <summary>Горячий список (Ctrl+T).</summary>
     public ICommand HotlistCommand => new RelayCommand(() => OpenHotlistDialog?.Invoke());
+
+    /// <summary>Синхронизация каталогов (F10).</summary>
+    public ICommand SyncCommand => new RelayCommand(() => OpenSyncDialog?.Invoke());
+
+    /// <summary>Сравнение файлов (Ctrl+Shift+D).</summary>
+    public ICommand DiffCommand => new RelayCommand(() => OpenDiffDialog?.Invoke());
+
+    /// <summary>
+    /// Возвращает пару путей для сравнения: выделенный файл и одноимённый файл
+    /// в другом каталоге. Null, если выделен не файл или одноимённого нет.
+    /// </summary>
+    public (string Left, string Right)? GetDiffPair()
+    {
+        var entry = GetSingleSelected();
+        if (entry is null || entry.IsDirectory) return null;
+        var otherDir = Inactive.CurrentPath;
+        var otherPath = Path.Combine(otherDir, entry.Name);
+        if (!File.Exists(otherPath)) return null;
+        return (entry.FullPath, otherPath);
+    }
 
     /// <summary>Добавить текущий каталог активной панели в hotlist.</summary>
     public ICommand AddToHotlistCommand => new RelayCommand(() =>

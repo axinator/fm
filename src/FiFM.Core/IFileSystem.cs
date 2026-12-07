@@ -44,6 +44,9 @@ public interface IFileSystem
 
     /// <summary>Чтение содержимого файла как текста.</summary>
     string ReadAllText(string path);
+
+    /// <summary>Чтение содержимого файла целиком в байтах.</summary>
+    byte[] ReadAllBytes(string path);
 }
 
 /// <summary>Опции отображения содержимого каталога.</summary>
