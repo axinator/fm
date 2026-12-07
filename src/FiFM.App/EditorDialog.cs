@@ -119,7 +119,8 @@ public sealed class EditorDialog : Window
 
         try
         {
-            var body = _encoding.GetBytes(_box.Text);
+            var text = _box.Text ?? string.Empty;
+            var body = _encoding.GetBytes(text);
             byte[] bytes;
             if (_hasBom)
             {
@@ -134,7 +135,7 @@ public sealed class EditorDialog : Window
             }
 
             _fs.WriteAllBytes(_path, bytes);
-            _status.Text = $"Сохранено ({_box.Text.Length} символов)";
+            _status.Text = $"Сохранено ({text.Length} символов)";
             _status.Foreground = Brushes.SeaGreen;
         }
         catch (Exception ex)
