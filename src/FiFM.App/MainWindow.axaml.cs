@@ -76,6 +76,7 @@ public partial class MainWindow : Window
         _vm.OpenEditorDialog = ShowEditorDialog;
         _vm.OpenConnectDialog = ShowConnectDialog;
         _vm.OpenPermissionsDialog = ShowPermissionsDialog;
+        _vm.OpenChecksumDialog = ShowChecksumDialog;
 
         // Применяем сохранённую тему оформления при старте
         ThemeHelper.Apply(_vm.Config.Theme);
@@ -930,6 +931,22 @@ public partial class MainWindow : Window
             return;
         }
         var dialog = new PermissionsDialog(entry, _vm.Active.FileSystem);
+        dialog.Show(this);
+    }
+
+    /// <summary>
+    /// Диалог контрольных сумм (этап 17): вычисление MD5/SHA1/SHA256
+    /// для выделенных файлов активной панели; если выделены только
+    /// каталоги — суммируются файлы внутри (рекурсивно, до 1000 шт.).
+    /// </summary>
+    private void ShowChecksumDialog()
+    {
+        var entries = _vm.Active.Model.Entries;
+        var paths = _vm.Active.Model.SelectedPaths
+            .Where(p => entries.FirstOrDefault(x =>
+                string.Equals(x.FullPath, p, StringComparison.Ordinal)) is { IsDirectory: false })
+            .ToList();
+        var dialog = new ChecksumDialog(paths);
         dialog.Show(this);
     }
 

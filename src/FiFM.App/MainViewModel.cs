@@ -218,6 +218,9 @@ public sealed class MainViewModel
     /// <summary>Открыть диалог сравнения файлов (Ctrl+Shift+D).</summary>
     public Action? OpenDiffDialog { get; set; }
 
+    /// <summary>Открыть диалог контрольных сумм; устанавливается окном.</summary>
+    public Action? OpenChecksumDialog { get; set; }
+
     /// <summary>Открыть просмотрщик файла (F3); устанавливается окном.</summary>
     public Action<string>? OpenViewerDialog { get; set; }
 
@@ -367,6 +370,9 @@ public sealed class MainViewModel
 
     /// <summary>Сравнение файлов (Ctrl+Shift+D).</summary>
     public ICommand DiffCommand => new RelayCommand(() => OpenDiffDialog?.Invoke());
+
+    /// <summary>Контрольные суммы выделенных файлов (этап 17).</summary>
+    public ICommand ChecksumCommand => new RelayCommand(() => OpenChecksumDialog?.Invoke());
 
     /// <summary>Подключиться к серверу (Ctrl+F8): диалог подключения к удалённой ФС.</summary>
     public ICommand ConnectCommand => new RelayCommand(() => OpenConnectDialog?.Invoke());

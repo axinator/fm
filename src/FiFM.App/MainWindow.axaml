@@ -75,6 +75,7 @@
             <MenuItem Header="Синхронизация каталогов… (F10)" Command="{Binding SyncCommand}" />
             <MenuItem Header="Свойства (Alt+Enter)" Command="{Binding PropertiesCommand}" />
             <MenuItem Header="Права файла…" Command="{Binding PermissionsCommand}" />
+            <MenuItem Header="Контрольные суммы…" Command="{Binding ChecksumCommand}" />
         </ContextMenu>
     </Window.ContextMenu>
 
@@ -95,6 +96,7 @@
                 <MenuItem Header="Массовое переименование… (Ctrl+M)" Command="{Binding MultiRenameCommand}" />
                 <Separator />
                 <MenuItem Header="Сравнение файлов… (Ctrl+Shift+D)" Command="{Binding DiffCommand}" />
+                <MenuItem Header="Контрольные суммы…" Command="{Binding ChecksumCommand}" />
                 <MenuItem Header="Синхронизация каталогов… (F10)" Command="{Binding SyncCommand}" />
                 <Separator />
                 <MenuItem Header="Подключиться к серверу… (Ctrl+F8)" Command="{Binding ConnectCommand}" />
