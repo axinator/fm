@@ -48,6 +48,9 @@ Norton/Total Commander-клинов. Стек: **.NET 11 + Avalonia UI** (Window
 - Права файла (chmod, «Права файла…»): просмотр и установка Unix-прав
   (rwx для владельца/группы/остальных, восьмеричное или чекбоксы) на
   FTP/SFTP-панелях; аналог chmod в Midnight Commander
+- Контрольные суммы (MD5/SHA1/SHA256): вычисление для выделенных
+  файлов, генерация и проверка md5-списков «hash␣␣путь»
+  (аналог Checksum Files в Total Commander)
 - Выделение: всё (Ctrl+A), инверсия (Ctrl+I), пробел, суммарный размер выделенного
 - Фильтр по маске (`*.txt`, `file?.log`) и показ скрытых файлов (Ctrl+D)
 - Запуск файлов связанными приложениями и открытие терминала
@@ -117,7 +120,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 
 ## Тестирование
 
-Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 332 теста):
+Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 352 теста):
 
 | Область | Тесты |
 |---|---|
@@ -133,6 +136,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 | Вкладки панелей | TabSetModelTests (независимость, переключение, сериализация) |
 | Удалённые ФС | FsProviderTests, InMemoryFileSystemTests, RemotePanelTests (смена ФС панели, кросс-перенос, конфиг подключений) |
 | Права файлов | PermissionsTests (разбор/формат rwx и восьмеричных, chmod через IFileSystem, распространение при move/copy) |
+| Контрольные суммы | ChecksumTests (эталонные векторы MD5/SHA1/SHA256, генерация и проверка md5-списков) |
 | Просмотр и редактирование | FileViewerCoreTests (кодировки, бинарность, hex-дамп, чанки, BOM) |
 | Столбцы и подсветка | ColumnLayoutTests, HighlightRuleTests, DropPolicyTests |
 | Массовое переименование | MultiRenamePlannerTests (шаблоны, ошибки, применение) |
