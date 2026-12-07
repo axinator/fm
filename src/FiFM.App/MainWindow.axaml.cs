@@ -44,6 +44,9 @@ public partial class MainWindow : Window
     /// <summary>Файловая система приложения (для диалога дерева каталогов).</summary>
     private readonly IFileSystem _fs;
 
+    /// <summary>Менеджер плагинов (этап 16): загрузки из каталога plugins/ рядом с exe.</summary>
+    private readonly FiFM.Core.Plugins.PluginManager _plugins = new();
+
     /// <summary>Формат переносимых данных: массив путей FiFM (внутрипроцессный).</summary>
     private static readonly DataFormat<string[]> FiFMPathsFormat =
         DataFormat.CreateInProcessFormat<string[]>("FiFM/Paths");
@@ -77,6 +80,18 @@ public partial class MainWindow : Window
         _vm.OpenConnectDialog = ShowConnectDialog;
         _vm.OpenPermissionsDialog = ShowPermissionsDialog;
         _vm.OpenChecksumDialog = ShowChecksumDialog;
+        _vm.OpenPluginsDialog = ShowPluginsDialog;
+
+        // Плагины из каталога plugins/ рядом с исполняемым файлом (этап 16)
+        try
+        {
+            var exeDir = AppContext.BaseDirectory;
+            _plugins.LoadFromDirectory(Path.Combine(exeDir, "plugins"));
+        }
+        catch (Exception)
+        {
+            // Ошибка загрузки плагинов не должна мешать запуску FiFM
+        }
 
         // Применяем сохранённую тему оформления при старте
         ThemeHelper.Apply(_vm.Config.Theme);
@@ -820,6 +835,38 @@ public partial class MainWindow : Window
 
     /// <summary>Обработчик пункта меню «Настройки…».</summary>
     private void OnSettingsClicked(object? sender, RoutedEventArgs e) => ShowSettings();
+
+    /// <summary>Диалог «Плагины…» (этап 16): список загруженных плагинов.</summary>
+    private void ShowPluginsDialog()
+    {
+        var info = _plugins.Describe();
+        var text = info.Count == 0
+            ? "Плагины не загружены. Поместите DLL-плагин в каталог plugins/ " +
+              "рядом с FiFM.exe и перезапустите приложение."
+            : string.Join("\n", info.Select(i => $"{i.Name} {i.Version}"));
+
+        var close = new Button { Content = "Закрыть", IsCancel = true, MinWidth = 90 };
+        var panel = new StackPanel
+        {
+            Margin = new Thickness(16),
+            Spacing = 12,
+            Children =
+            {
+                new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+                close,
+            },
+        };
+        var dialog = new Window
+        {
+            Title = "Плагины",
+            Width = 440,
+            Height = 240,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = panel,
+        };
+        close.Click += (_, _) => dialog.Close();
+        dialog.Show(this);
+    }
 
     /// <summary>Диалог дерева каталогов (Ctrl+B): переход в выбранный каталог.</summary>
     private async void ShowTreeDialog()

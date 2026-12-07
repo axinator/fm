@@ -221,6 +221,9 @@ public sealed class MainViewModel
     /// <summary>Открыть диалог контрольных сумм; устанавливается окном.</summary>
     public Action? OpenChecksumDialog { get; set; }
 
+    /// <summary>Открыть диалог плагинов; устанавливается окном.</summary>
+    public Action? OpenPluginsDialog { get; set; }
+
     /// <summary>Открыть просмотрщик файла (F3); устанавливается окном.</summary>
     public Action<string>? OpenViewerDialog { get; set; }
 
@@ -373,6 +376,9 @@ public sealed class MainViewModel
 
     /// <summary>Контрольные суммы выделенных файлов (этап 17).</summary>
     public ICommand ChecksumCommand => new RelayCommand(() => OpenChecksumDialog?.Invoke());
+
+    /// <summary>Плагины (этап 16): список загруженных плагинов.</summary>
+    public ICommand PluginsCommand => new RelayCommand(() => OpenPluginsDialog?.Invoke());
 
     /// <summary>Подключиться к серверу (Ctrl+F8): диалог подключения к удалённой ФС.</summary>
     public ICommand ConnectCommand => new RelayCommand(() => OpenConnectDialog?.Invoke());

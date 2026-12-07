@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\FiFM.Core\FiFM.Core.csproj" />
+    <ProjectReference Include="..\FiFM.TestPlugin\FiFM.TestPlugin.csproj" />
   </ItemGroup>
 
 </Project>

@@ -84,6 +84,7 @@
         <Menu DockPanel.Dock="Top" Margin="0,0,0,4">
             <MenuItem Header="Меню">
                 <MenuItem Header="Настройки… (F9)" Click="OnSettingsClicked" />
+                <MenuItem Header="Плагины…" Command="{Binding PluginsCommand}" />
                 <Separator />
                 <MenuItem Header="Выход (Alt+F4)" Click="OnExitClicked" />
             </MenuItem>
