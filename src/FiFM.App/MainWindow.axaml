@@ -27,6 +27,8 @@
         <KeyBinding Gesture="Ctrl+X" Command="{Binding CutToClipboardCommand}" />
         <KeyBinding Gesture="Ctrl+V" Command="{Binding PasteCommand}" />
         <KeyBinding Gesture="Ctrl+M" Command="{Binding MultiRenameCommand}" />
+        <KeyBinding Gesture="Ctrl+B" Command="{Binding TreeCommand}" />
+        <KeyBinding Gesture="Ctrl+T" Command="{Binding HotlistCommand}" />
         <KeyBinding Gesture="Ctrl+PageUp" Command="{Binding PrevDriveCommand}" />
         <KeyBinding Gesture="Ctrl+PageDown" Command="{Binding NextDriveCommand}" />
         <KeyBinding Gesture="Alt+F7" Command="{Binding SearchCommand}" />
@@ -54,6 +56,7 @@
             <MenuItem Header="Копировать... (F5)" Command="{Binding CopyCommand}" />
             <MenuItem Header="Переместить... (F6)" Command="{Binding MoveCommand}" />
             <MenuItem Header="Массовое переименование (Ctrl+M)" Command="{Binding MultiRenameCommand}" />
+            <MenuItem Header="Добавить в hotlist" Command="{Binding AddToHotlistCommand}" />
             <Separator />
             <MenuItem Header="Новая папка (F7)" Command="{Binding NewFolderCommand}" />
             <MenuItem Header="Новый файл (Ctrl+N)" Command="{Binding NewFileCommand}" />
@@ -82,6 +85,10 @@
                 <MenuItem Header="Массовое переименование… (Ctrl+M)" Command="{Binding MultiRenameCommand}" />
             </MenuItem>
             <MenuItem Header="Вид">
+                <MenuItem Header="Дерево каталогов… (Ctrl+B)" Command="{Binding TreeCommand}" />
+                <MenuItem Header="Горячий список… (Ctrl+T)" Command="{Binding HotlistCommand}" />
+                <MenuItem Header="Добавить текущий каталог в hotlist" Command="{Binding AddToHotlistCommand}" />
+                <Separator />
                 <MenuItem Header="Столбцы панелей…" Click="OnColumnsDialogClicked" />
                 <MenuItem Header="Подсветка имён…" Click="OnHighlightDialogClicked" />
             </MenuItem>

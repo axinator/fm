@@ -33,6 +33,9 @@ public sealed class MainViewModel
     private readonly PanelViewModel _left;
     private readonly PanelViewModel _right;
 
+    /// <summary>Горячий список каталогов (Ctrl+T, стиль MC Hotlist).</summary>
+    public HotlistService Hotlist { get; } = new();
+
     /// <summary>Хранилище конфигурации (null — настройки не сохраняются).</summary>
     public IConfigStore? ConfigStore { get; }
 
@@ -99,6 +102,9 @@ public sealed class MainViewModel
         }
         ApplyHighlightRules(Config.HighlightRules);
 
+        // Восстанавливаем горячий список из конфигурации
+        Hotlist.Load(Config.HotlistJson);
+
         _left.ApplySort();
         _right.ApplySort();
     }
@@ -139,6 +145,7 @@ public sealed class MainViewModel
         // Сохраняем раскладку столбцов и правила подсветки
         Config.Columns = _left.Columns.Columns.Select(c => c.Clone()).ToList();
         Config.HighlightRules = _left.HighlightRules.Select(r => r.Clone()).ToList();
+        Config.HotlistJson = Hotlist.Save();
         ConfigStore?.Save(Config);
     }
 
@@ -183,6 +190,12 @@ public sealed class MainViewModel
 
     /// <summary>Открыть свойства выделенного элемента (Alt+Enter); устанавливается окном.</summary>
     public Action? OpenPropertiesDialog { get; set; }
+
+    /// <summary>Открыть диалог дерева каталогов (Ctrl+B).</summary>
+    public Action? OpenTreeDialog { get; set; }
+
+    /// <summary>Открыть диалог горячего списка (Ctrl+T).</summary>
+    public Action? OpenHotlistDialog { get; set; }
 
     // ============================ Команды ============================
 
@@ -307,6 +320,41 @@ public sealed class MainViewModel
 
     /// <summary>Настройки приложения (F9).</summary>
     public ICommand SettingsCommand => new RelayCommand(() => OpenSettingsDialog?.Invoke());
+
+    /// <summary>Дерево каталогов (Ctrl+B).</summary>
+    public ICommand TreeCommand => new RelayCommand(() => OpenTreeDialog?.Invoke());
+
+    /// <summary>Горячий список (Ctrl+T).</summary>
+    public ICommand HotlistCommand => new RelayCommand(() => OpenHotlistDialog?.Invoke());
+
+    /// <summary>Добавить текущий каталог активной панели в hotlist.</summary>
+    public ICommand AddToHotlistCommand => new RelayCommand(() =>
+    {
+        var path = Active.Model.CurrentPath;
+        if (FiFM.Core.Archives.ArchivePath.IsArchive(path))
+        {
+            Active.StatusText = "Архивы нельзя добавить в hotlist";
+            return;
+        }
+        if (Hotlist.Add(path))
+            Active.StatusText = $"Добавлено в hotlist: {path}";
+        else
+            Active.StatusText = "Каталог уже в hotlist";
+    });
+
+    /// <summary>Переход активной панели в указанный каталог (из дерева/hotlist).</summary>
+    public void NavigateToPath(string path)
+    {
+        try
+        {
+            Active.Model.NavigateTo(path);
+            UpdateAll();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            Active.StatusText = $"Каталог не найден: {path}";
+        }
+    }
 
     /// <summary>Копировать выделенное во внутренний буфер (Ctrl+C).</summary>
     public ICommand CopyToClipboardCommand => new RelayCommand(() =>

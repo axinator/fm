@@ -37,6 +37,9 @@ public partial class MainWindow : Window
     private Point _dragStart;
     private PointerPressedEventArgs? _dragPressedArgs; // для запуска DoDragDropAsync
 
+    /// <summary>Файловая система приложения (для диалога дерева каталогов).</summary>
+    private readonly IFileSystem _fs;
+
     /// <summary>Формат переносимых данных: массив путей FiFM (внутрипроцессный).</summary>
     private static readonly DataFormat<string[]> FiFMPathsFormat =
         DataFormat.CreateInProcessFormat<string[]>("FiFM/Paths");
@@ -46,6 +49,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         var fs = new RealFileSystem();
+        _fs = fs;
         _ops = new FileOperations(fs);
         var cwd = Environment.CurrentDirectory;
 
@@ -60,6 +64,8 @@ public partial class MainWindow : Window
         _vm.OpenMultiRenameDialog = () => new MultiRenameDialog(_vm, _ops).Show(this);
         _vm.OpenPropertiesDialog = ShowActiveProperties;
         _vm.OpenSettingsDialog = ShowSettings;
+        _vm.OpenTreeDialog = ShowTreeDialog;
+        _vm.OpenHotlistDialog = ShowHotlistDialog;
 
         // Применяем сохранённую тему оформления при старте
         ThemeHelper.Apply(_vm.Config.Theme);
@@ -693,6 +699,26 @@ public partial class MainWindow : Window
 
     /// <summary>Обработчик пункта меню «Настройки…».</summary>
     private void OnSettingsClicked(object? sender, RoutedEventArgs e) => ShowSettings();
+
+    /// <summary>Диалог дерева каталогов (Ctrl+B): переход в выбранный каталог.</summary>
+    private async void ShowTreeDialog()
+    {
+        var dialog = new TreeDialog(_fs, _vm.Active.Model.CurrentPath);
+        await dialog.ShowDialog(this);
+        if (dialog.SelectedPath is { } path)
+            _vm.NavigateToPath(path);
+    }
+
+    /// <summary>Диалог горячего списка (Ctrl+T): переход по выбранному каталогу.</summary>
+    private async void ShowHotlistDialog()
+    {
+        var dialog = new HotlistDialog(_vm.Hotlist);
+        await dialog.ShowDialog(this);
+        if (dialog.SelectedPath is { } path)
+            _vm.NavigateToPath(path);
+        else
+            _vm.CaptureConfig(); // сохраняем изменения hotlist (добавление/удаление)
+    }
 
     /// <summary>Обработчик пункта меню «Выход» (конфигурация сохранится в Closing).</summary>
     private void OnExitClicked(object? sender, RoutedEventArgs e) => Close();

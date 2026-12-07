@@ -276,4 +276,31 @@ public static class UiHelpers
         if (owner is null) return default;
         return await dialog.ShowDialog<T>(owner);
     }
+
+    /// <summary>Текстовый ввод относительно указанного окна (вложенные диалоги).</summary>
+    public static async Task<string?> AskTextRelativeTo(Window owner, string title, string prompt, string initial = "")
+    {
+        var (dialog, input) = CreateShell(title);
+        input.Text = initial;
+        var ok = OkButton(dialog, result: true);
+        var cancel = CancelButton(dialog);
+        dialog.Content = Body(
+            new TextBlock { Text = prompt },
+            input,
+            Buttons(ok, cancel));
+        var accepted = await dialog.ShowDialog<bool>(owner);
+        return accepted ? input.Text : null;
+    }
+
+    /// <summary>Подтверждение относительно указанного окна (вложенные диалоги).</summary>
+    public static async Task<bool> ConfirmRelativeTo(Window owner, string title, string message)
+    {
+        var (dialog, _) = CreateShell(title);
+        var ok = OkButton(dialog, true);
+        var cancel = CancelButton(dialog);
+        dialog.Content = Body(
+            new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 440 },
+            Buttons(ok, cancel));
+        return await dialog.ShowDialog<bool>(owner);
+    }
 }

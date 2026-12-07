@@ -56,6 +56,8 @@ public sealed class AppConfig
     /// <summary>Раскладка столбцов панелей (порядок, видимость, заголовки).</summary>
     public List<ColumnModel> Columns { get; set; } = [];
 
+    /// <summary>Горячий список (Hotlist) в формате JSON (см. HotlistService).</summary>
+    public string HotlistJson { get; set; } = string.Empty;
     /// <summary>Глубокая копия конфигурации (для редактирования в диалоге).</summary>
     public AppConfig Clone() => new()
     {
@@ -76,6 +78,7 @@ public sealed class AppConfig
         },
         HighlightRules = HighlightRules.Select(r => r.Clone()).ToList(),
         Columns = Columns.Select(c => c.Clone()).ToList(),
+        HotlistJson = HotlistJson,
     };
 }
 
