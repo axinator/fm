@@ -194,21 +194,25 @@ public partial class MainWindow : Window
     /// </summary>
     private void BuildPanelColumns()
     {
-        BuildPanelHeader(LeftHeaderGrid, _vm.Left);
-        BuildPanelHeader(RightHeaderGrid, _vm.Right);
-        var template = BuildRowTemplate();
-        LeftList.ItemTemplate = template;
-        RightList.ItemTemplate = template;
+        // Шаблоны строк строятся отдельно для каждой панели из её раскладки
+        // (общий снимок раскладки терял бы столбцы левой панели)
+        var leftColumns = BuildPanelHeader(LeftHeaderGrid, _vm.Left);
+        var rightColumns = BuildPanelHeader(RightHeaderGrid, _vm.Right);
+        LeftList.ItemTemplate = BuildRowTemplate(leftColumns);
+        RightList.ItemTemplate = BuildRowTemplate(rightColumns);
     }
 
     /// <summary>Создаёт шаблон строки панели: иконка + динамические столбцы.</summary>
-    private static FuncDataTemplate BuildRowTemplate()
+    private static FuncDataTemplate BuildRowTemplate(IReadOnlyList<ColumnModel> columns)
     {
-        // Снимок раскладки фиксируется при построении шаблона
-        var columns = _columnsSnapshot;
         var kinds = columns.Select(c => c.Kind).ToArray();
         return new FuncDataTemplate<RowModel>((row, _) =>
         {
+            // Avalonia может вызвать построение шаблона с null-данными
+            // (пустой список/перестроение): не падаем с NullReferenceException.
+            if (row is not RowModel)
+                return new Grid();
+
             var grid = new Grid();
             var defs = new ColumnDefinitions();
             defs.Add(new ColumnDefinition { Width = new GridLength(24) }); // иконка
@@ -237,15 +241,12 @@ public partial class MainWindow : Window
         });
     }
 
-    // Снимок раскладки для построения шаблона (общий для обеих панелей)
-    private static IReadOnlyList<ColumnModel> _columnsSnapshot = [];
-
-    /// <summary>Строит заголовки одной панели по её раскладке (клик — сортировка).</summary>
-    private void BuildPanelHeader(Grid headerGrid, PanelViewModel panel)
+    /// <summary>Строит заголовки одной панели по её раскладке (клик — сортировка);
+    /// возвращает столбцы для построения шаблона строк этой же панели.</summary>
+    private IReadOnlyList<ColumnModel> BuildPanelHeader(Grid headerGrid, PanelViewModel panel)
     {
         headerGrid.Children.Clear();
         var columns = panel.Columns.VisibleColumns.ToList();
-        _columnsSnapshot = columns;
         var defs = new ColumnDefinitions();
         defs.Add(new ColumnDefinition { Width = new GridLength(24) }); // под иконку
         foreach (var col in columns)
@@ -267,6 +268,7 @@ public partial class MainWindow : Window
             header.PointerPressed += (_, args) => OnSortHeaderClicked(col.Kind, panel, args);
             headerGrid.Children.Add(header);
         }
+        return columns;
     }
 
     /// <summary>Соответствие столбца раскладки и столбца сортировки.</summary>

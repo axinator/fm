@@ -712,6 +712,12 @@ public sealed class MainViewModel
     {
         try { navigate(); }
         catch (DirectoryNotFoundException) { /* каталог удалён — игнорируем */ }
+        catch (Exception ex)
+        {
+            // Недоступный каталог (например, $RECYCLE.BIN, «Системная информация»):
+            // сообщение в строке состояния вместо падения приложения
+            Active.StatusText = "Не удалось открыть каталог: " + ex.Message;
+        }
     }
 
     /// <summary>Выбранные элементы активной панели.</summary>
