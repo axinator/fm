@@ -232,8 +232,12 @@ public partial class MainWindow : Window
                 {
                     Text = row.ColumnText(kinds[i]),
                     TextTrimming = TextTrimming.CharacterEllipsis,
-                    Foreground = row.Foreground is { } fg ? new SolidColorBrush(fg) : null,
                 };
+                // Цвет задаём только при наличии правила подсветки:
+                // явная запись Foreground = null в Avalonia оставляет текст
+                // невидимым (null-кисть вместо цвета темы)
+                if (row.Foreground is { } fg)
+                    cell.Foreground = new SolidColorBrush(fg);
                 Grid.SetColumn(cell, i + 1);
                 grid.Children.Add(cell);
             }
