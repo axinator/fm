@@ -56,6 +56,9 @@ public sealed class MainViewModel
     /// <summary>Внутренний буфер обмена (Ctrl+C/X/V в стиле TC).</summary>
     public InternalClipboard Clipboard { get; } = new();
 
+    /// <summary>Трекер прогресса с ETA/скоростью для фоновых переносов (OPS-08).</summary>
+    private readonly ProgressTracker _progressTracker = new();
+
     public MainViewModel(IFileSystem fs, FileOperations ops, LauncherService launcher,
         string leftPath, string rightPath, DriveService? drives = null,
         IConfigStore? configStore = null, AppConfig? config = null)
@@ -446,9 +449,32 @@ public sealed class MainViewModel
             return move
                 ? _ops.Move(items, target.CurrentPath, overwrite, progress)
                 : _ops.Copy(items, target.CurrentPath, overwrite, progress);
-        // Кросс-ФС перенос: sourceFs читает, targetFs пишет
-        return _ops.TransferCross(items, sourceFs, targetFs, target.CurrentPath, overwrite,
-            deleteSource: move, progress);
+        // Кросс-ФС перенос: sourceFs читает, targetFs пишет.
+        // OPS-08: точный прогресс — скорость и ETA по байтам
+        var totalBytes = items.Where(i => !i.IsDirectory).Sum(i => i.Size);
+        var hasDirectories = items.Any(i => i.IsDirectory);
+        _progressTracker.Begin(hasDirectories ? 0 : totalBytes);
+        var result = _ops.TransferCross(items, sourceFs, targetFs, target.CurrentPath, overwrite,
+            deleteSource: move, progress, ReportByteProgress);
+        _progressTracker.Reset();
+        return result;
+    }
+
+    /// <summary>
+    /// Отчёт побайтового прогресса (OPS-08): обновляет статус активной панели
+    /// скоростью и ETA. Вызывается из фонового потока переноса.
+    /// </summary>
+    private void ReportByteProgress(OperationProgress progress)
+    {
+        _progressTracker.Report(progress.Processed, progress.CurrentName,
+            currentFileProcessed: progress.Processed, currentFileTotal: progress.Total);
+        var snap = _progressTracker.Snapshot();
+        var text = $"{snap.CurrentName}: {FileEntry.FormatSize(snap.ProcessedBytes)}";
+        if (snap.BytesPerSecond > 0)
+            text += $" — {FileEntry.FormatSize((long)snap.BytesPerSecond)}/с";
+        if (snap.Eta is { } eta)
+            text += $", ETA {eta:mm\\:ss}";
+        Active.StatusText = text;
     }
 
     /// <summary>

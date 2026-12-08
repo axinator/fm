@@ -115,6 +115,42 @@ public class StreamingTransferTests
     }
 
     [Fact]
+    public void TransferCross_ByteProgress_ReportsSizes()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "fifm_stream_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var data = new byte[150 * 1024]; // крупнее буфера 64 КБ
+            new Random(11).NextBytes(data);
+            var local = new RealFileSystem();
+            File.WriteAllBytes(Path.Combine(dir, "blob.bin"), data);
+
+            var remote = new InMemoryFileSystem();
+            remote.CreateDirectory("/upload");
+            var ops = new FileOperations(local);
+
+            var reports = new List<OperationProgress>();
+            var entries = local.ListDirectory(dir, All);
+            var result = ops.TransferCross(entries, local, remote, "/upload",
+                overwrite: false, deleteSource: false,
+                byteProgress: p => reports.Add(p));
+
+            Assert.True(result.Succeeded);
+            Assert.NotEmpty(reports);
+            // Последний отчёт — полный размер файла
+            Assert.Equal(data.Length, reports[^1].Processed);
+            Assert.Equal(data.Length, reports[^1].Total);
+            // Промежуточные отчёты не превосходят итог
+            Assert.All(reports, r => Assert.True(r.Processed <= r.Total));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void TransferCross_NoOverwrite_ExistingFileFails()
     {
         var remote = new InMemoryFileSystem();

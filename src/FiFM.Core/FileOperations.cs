@@ -166,7 +166,8 @@ public sealed class FileOperations
     /// </summary>
     public OperationResult TransferCross(IReadOnlyList<FileEntry> items, IFileSystem sourceFs,
         IFileSystem destFs, string destDir, bool overwrite, bool deleteSource,
-        Action<FileOperationProgress>? progress = null)
+        Action<FileOperationProgress>? progress = null,
+        Action<OperationProgress>? byteProgress = null)
     {
         if (!destFs.IsDirectory(destDir))
             return OperationResult.Fail(0, [$"Целевой каталог не найден: {destDir}"]);
@@ -184,7 +185,7 @@ public sealed class FileOperations
                 {
                     // Каталог: рекурсивно перечитываем источник и пишем через destFs
                     if (!destFs.Exists(dest)) destFs.CreateDirectory(dest);
-                    CopyCrossDirectory(sourceFs, destFs, item.FullPath, dest, overwrite);
+                    CopyCrossDirectory(sourceFs, destFs, item.FullPath, dest, overwrite, byteProgress);
                     if (deleteSource) sourceFs.DeleteDirectory(item.FullPath);
                 }
                 else
@@ -194,7 +195,8 @@ public sealed class FileOperations
                     // (пути разных ФС несовместимы, поэтому без CopyFile)
                     if (!overwrite && destFs.Exists(dest))
                         throw new IOException($"Файл уже существует: {dest}");
-                    CopyStream(sourceFs, item.FullPath, destFs, dest);
+                    CopyStream(sourceFs, item.FullPath, destFs, dest,
+                        written => byteProgress?.Invoke(new OperationProgress(written, item.Size, item.Name)));
                     if (deleteSource) sourceFs.DeleteFile(item.FullPath);
                 }
                 done++;
@@ -210,7 +212,7 @@ public sealed class FileOperations
 
     /// <summary>Рекурсивное копирование каталога между разными файловыми системами.</summary>
     private void CopyCrossDirectory(IFileSystem sourceFs, IFileSystem destFs,
-        string sourceDir, string destDir, bool overwrite)
+        string sourceDir, string destDir, bool overwrite, Action<OperationProgress>? byteProgress = null)
     {
         foreach (var entry in sourceFs.ListDirectory(sourceDir, new DirectoryListOptions(true)))
         {
@@ -218,12 +220,13 @@ public sealed class FileOperations
             if (entry.IsDirectory)
             {
                 if (!destFs.Exists(dest)) destFs.CreateDirectory(dest);
-                CopyCrossDirectory(sourceFs, destFs, entry.FullPath, dest, overwrite);
+                CopyCrossDirectory(sourceFs, destFs, entry.FullPath, dest, overwrite, byteProgress);
             }
             else
             {
                 if (!overwrite && destFs.Exists(dest)) continue;
-                CopyStream(sourceFs, entry.FullPath, destFs, dest);
+                CopyStream(sourceFs, entry.FullPath, destFs, dest,
+                    written => byteProgress?.Invoke(new OperationProgress(written, entry.Size, entry.Name)));
             }
         }
     }
@@ -235,13 +238,22 @@ public sealed class FileOperations
     /// Потоковое копирование файла между любыми IFileSystem (VFS-03):
     /// читает источник буферами и пишет в приёмник, без загрузки файла
     /// целиком в память и без временных файлов.
+    /// <paramref name="onBytes"/> — опциональный отчёт о записанных байтах (OPS-08).
     /// </summary>
     internal static void CopyStream(IFileSystem sourceFs, string sourcePath,
-        IFileSystem destFs, string destPath)
+        IFileSystem destFs, string destPath, Action<long>? onBytes = null)
     {
         using var source = sourceFs.OpenRead(sourcePath);
         using var dest = destFs.OpenWrite(destPath);
-        source.CopyTo(dest, CopyBufferSize);
+        var buffer = new byte[CopyBufferSize];
+        long written = 0;
+        int read;
+        while ((read = source.Read(buffer)) > 0)
+        {
+            dest.Write(buffer, 0, read);
+            written += read;
+            onBytes?.Invoke(written);
+        }
     }
 
     /// <summary>Общая реализация копирования/перемещения с прогрессом.</summary>
