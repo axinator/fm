@@ -123,7 +123,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 
 ## Тестирование
 
-Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 367 тестов):
+Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 376 тестов):
 
 | Область | Тесты |
 |---|---|
@@ -146,6 +146,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 | Массовое переименование | MultiRenamePlannerTests (шаблоны, ошибки, применение) |
 | Диски | DriveServiceTests (поиск диска, циклическое переключение) |
 | Конфигурация | AppConfigTests (round-trip JSON, дефолты, повреждённый файл) |
+| Возможности ФС | FsCapabilitiesTests (матрица capabilities провайдеров, деградация UI по флагам — VFS-02) |
 | Запуск процессов | LauncherServiceTests (через подменный IProcessStarter) |
 
 ## Документация пользователя

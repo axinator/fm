@@ -41,6 +41,13 @@ public sealed class FtpFileSystem : IFileSystem, IDisposable
     public bool SupportsPosixPaths => true;
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// Удалённая ФС по FTP: POSIX-пути и Unix-права (SITE CHMOD/MLSD);
+    /// ReliableTransport не объявляем — это сетевой транспорт.
+    /// </remarks>
+    public FsCapabilities Capabilities => FsCapabilities.Local(true).Without(FsCapabilityKind.ReliableTransport);
+
+    /// <inheritdoc/>
     public IReadOnlyList<string> GetRoots() => ["/"];
 
     /// <inheritdoc/>

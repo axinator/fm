@@ -9,6 +9,13 @@ namespace FiFM.Core;
 public sealed class RealFileSystem : IFileSystem
 {
     /// <inheritdoc />
+    /// <remarks>
+    /// Локальная ФС ОС: POSIX-пути и Unix-права — только на Unix-платформе.
+    /// </remarks>
+    public FsCapabilities Capabilities => FsCapabilities.Local(
+        !OperatingSystem.IsWindows());
+
+    /// <inheritdoc />
     public IReadOnlyList<string> GetRoots()
     {
         // На Windows это диски C:\, D:\ и т.д.; на Linux — "/", /mnt/...

@@ -12,6 +12,13 @@ public interface IFileSystem
     /// </summary>
     bool SupportsPosixPaths => false;
 
+    /// <summary>
+    /// Полный набор возможностей провайдера (VFS-02). Сервисы и UI должны
+    /// проверять поддержку операций по этому набору, а не гадать по типу ФС.
+    /// По умолчанию — минимальный локальный набор без POSIX и прав.
+    /// </summary>
+    FsCapabilities Capabilities => FsCapabilities.Local(SupportsPosixPaths);
+
     /// <summary>Список корней (дисков Windows / точек монтирования Linux).</summary>
     IReadOnlyList<string> GetRoots();
 

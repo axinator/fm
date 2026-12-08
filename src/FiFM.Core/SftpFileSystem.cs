@@ -35,6 +35,13 @@ public sealed class SftpFileSystem : IFileSystem, IDisposable
     public bool SupportsPosixPaths => true;
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// Удалённая ФС по SFTP: POSIX-пути и Unix-права (атрибуты SSH.NET);
+    /// ReliableTransport не объявляем — это сетевой транспорт.
+    /// </remarks>
+    public FsCapabilities Capabilities => FsCapabilities.Local(true).Without(FsCapabilityKind.ReliableTransport);
+
+    /// <inheritdoc/>
     public IReadOnlyList<string> GetRoots() => ["/"];
 
     /// <inheritdoc/>

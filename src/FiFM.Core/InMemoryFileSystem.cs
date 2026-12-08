@@ -21,6 +21,24 @@ public sealed class InMemoryFileSystem : IFileSystem
     public bool SupportsPosixPaths => true;
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// Виртуальная in-memory ФС: полный набор локальных возможностей,
+    /// плюс POSIX-пути и Unix-права; потоковое чтение — из памяти.
+    /// </remarks>
+    public FsCapabilities Capabilities => new(
+        FsCapabilityKind.PosixPaths |
+        FsCapabilityKind.UnixPermissions |
+        FsCapabilityKind.Move |
+        FsCapabilityKind.CreateDirectory |
+        FsCapabilityKind.CreateFile |
+        FsCapabilityKind.DeleteFile |
+        FsCapabilityKind.DeleteDirectory |
+        FsCapabilityKind.FreeSpace |
+        FsCapabilityKind.CopyDirectory |
+        FsCapabilityKind.Streaming |
+        FsCapabilityKind.ReliableTransport);
+
+    /// <inheritdoc/>
     public IReadOnlyList<string> GetRoots() => ["/"];
 
     /// <inheritdoc/>
