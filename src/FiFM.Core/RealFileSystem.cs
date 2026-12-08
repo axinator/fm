@@ -93,6 +93,10 @@ public sealed class RealFileSystem : IFileSystem
     public void Move(string source, string dest) => File.Move(source, dest, overwrite: false);
 
     /// <inheritdoc />
+    /// <remarks>Атомарная замена на уровне ОС (OPS-09).</remarks>
+    public void Move(string source, string dest, bool overwrite) => File.Move(source, dest, overwrite);
+
+    /// <inheritdoc />
     public void CopyFile(string sourceFile, string destFile, bool overwrite)
         => File.Copy(sourceFile, destFile, overwrite);
 

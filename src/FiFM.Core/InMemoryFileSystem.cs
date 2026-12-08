@@ -118,6 +118,14 @@ public sealed class InMemoryFileSystem : IFileSystem
     }
 
     /// <inheritdoc/>
+    /// <inheritdoc/>
+    /// <remarks>Перезапись приёмника (OPS-09): удалить существующий и переместить.</remarks>
+    public void Move(string source, string dest, bool overwrite)
+    {
+        if (overwrite && Exists(dest)) DeleteFile(dest);
+        Move(source, dest);
+    }
+
     public void Move(string source, string dest)
     {
         var src = Normalize(source);

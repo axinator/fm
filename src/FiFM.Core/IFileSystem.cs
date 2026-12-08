@@ -42,6 +42,17 @@ public interface IFileSystem
     /// <summary>Переименование / перемещение внутри одного тома.</summary>
     void Move(string source, string dest);
 
+    /// <summary>
+    /// Переименование с перезаписью приёмника (OPS-09: атомарная замена).
+    /// По умолчанию — удалить приёмник и переместить; провайдеры с атомарным
+    /// rename (локальная ФС) переопределяют.
+    /// </summary>
+    void Move(string source, string dest, bool overwrite)
+    {
+        if (overwrite && Exists(dest)) DeleteFile(dest);
+        Move(source, dest);
+    }
+
     /// <summary>Копирование файла (переопределяет существующий).</summary>
     void CopyFile(string sourceFile, string destFile, bool overwrite);
 

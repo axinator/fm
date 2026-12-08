@@ -190,13 +190,14 @@ public sealed class FileOperations
                 }
                 else
                 {
-                    // Файл: потоковое копирование через OpenRead/OpenWrite (VFS-03),
-                    // без загрузки файла целиком в память и без временных файлов.
-                    // (пути разных ФС несовместимы, поэтому без CopyFile)
+                    // Файл: атомарная потоковая запись (OPS-09) — во временный
+                    // файл с последующей атомарной заменой; при сбое целевой
+                    // файл остаётся нетронутым (VFS-03: без временных файлов
+                    // в памяти, временный файл — только на диске приёмника)
                     if (!overwrite && destFs.Exists(dest))
                         throw new IOException($"Файл уже существует: {dest}");
-                    CopyStream(sourceFs, item.FullPath, destFs, dest,
-                        written => byteProgress?.Invoke(new OperationProgress(written, item.Size, item.Name)));
+                    CopyFileAtomic(sourceFs, item.FullPath, destFs, dest, overwrite,
+                        byteProgress, item.Size);
                     if (deleteSource) sourceFs.DeleteFile(item.FullPath);
                 }
                 done++;
@@ -225,9 +226,64 @@ public sealed class FileOperations
             else
             {
                 if (!overwrite && destFs.Exists(dest)) continue;
-                CopyStream(sourceFs, entry.FullPath, destFs, dest,
-                    written => byteProgress?.Invoke(new OperationProgress(written, entry.Size, entry.Name)));
+                CopyFileAtomic(sourceFs, entry.FullPath, destFs, dest, overwrite,
+                    byteProgress, entry.Size);
             }
+        }
+    }
+
+    /// <summary>
+    /// Атомарное копирование файла между ФС (OPS-09): запись во временный файл
+    /// на приёмнике + атомарная замена; побайтовый отчёт прогресса (OPS-08).
+    /// </summary>
+    private static void CopyFileAtomic(IFileSystem sourceFs, string sourcePath,
+        IFileSystem destFs, string destPath, bool overwrite,
+        Action<OperationProgress>? byteProgress, long totalSize)
+    {
+        AtomicWriter.Write(destFs, destPath, stream =>
+        {
+            using var source = sourceFs.OpenRead(sourcePath);
+            Stream target = stream;
+            if (byteProgress is not null)
+                target = new CountingStream(stream, n => byteProgress(new OperationProgress(n, totalSize, Path.GetFileName(destPath))));
+            source.CopyTo(target, CopyBufferSize);
+        }, overwrite);
+    }
+
+    /// <summary>Поток-счётчик: передаёт запись дальше и сообщает накоплено байт.</summary>
+    private sealed class CountingStream : Stream
+    {
+        private readonly Stream _inner;
+        private readonly Action<long> _onBytes;
+        private long _written;
+
+        public CountingStream(Stream inner, Action<long> onBytes)
+        {
+            _inner = inner;
+            _onBytes = onBytes;
+        }
+
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override void Flush() => _inner.Flush();
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            _inner.Write(buffer, offset, count);
+            _written += count;
+            _onBytes(_written);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            // Поток принадлежит AtomicWriter — здесь не закрываем
         }
     }
 
