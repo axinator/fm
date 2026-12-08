@@ -52,4 +52,21 @@ public class DropPolicyTests
     {
         Assert.Equal(expected, DropPolicy.ActionFromModifiers(ctrl, shift));
     }
+
+    [Fact]
+    public void CanDrop_ЧерезInMemory_КаталогиИсточникИЦель()
+    {
+        // VFS-01: политика drop проверяет каталоги через IFileSystem (удалённые панели).
+        var fs = new InMemoryFileSystem();
+        fs.CreateDirectory("/src/dir");
+        fs.CreateDirectory("/dst");
+        fs.CreateDirectory("/other");
+
+        // Цель и источник в разных каталогах — сброс разрешён
+        Assert.True(DropPolicy.CanDrop("/dst", ["/src/file.txt"], fs));
+
+        // Сброс в подкаталог собственной ФС-цели запрещён: DirectoryOf
+        // определяет каталог источника через IFileSystem (а не через диск)
+        Assert.False(DropPolicy.CanDrop("/src/dir", ["/src"], fs));
+    }
 }

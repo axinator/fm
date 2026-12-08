@@ -17,19 +17,23 @@ public enum DropAction
 public static class DropPolicy
 {
     /// <summary>Проверяет, разрешён ли сброс в целевой каталог.</summary>
+    /// <param name="targetDir">Целевой каталог.</param>
+    /// <param name="sourcePaths">Пути источников переноса.</param>
+    /// <param name="fs">Провайдер ФС цели (VFS-01: проверка каталога через IFileSystem);
+    /// null — локальная ФС (обратная совместимость).</param>
     /// <returns>false, если цель пуста, совпадает с каталогом источника или является его подкаталогом.</returns>
-    public static bool CanDrop(string targetDir, IEnumerable<string> sourcePaths)
+    public static bool CanDrop(string targetDir, IEnumerable<string> sourcePaths, IFileSystem? fs = null)
     {
         if (string.IsNullOrWhiteSpace(targetDir)) return false;
-        var target = Normalize(targetDir);
+        var target = Normalize(targetDir, fs?.SupportsPosixPaths ?? false);
         foreach (var source in sourcePaths)
         {
             if (string.IsNullOrWhiteSpace(source)) return false;
             // Источник — файл или каталог: сравниваем по их каталогу
-            var src = DirectoryOf(source);
+            var src = DirectoryOf(source, fs);
             // Сброс в себя или в подкаталог источника запрещён
             if (string.Equals(src, target, StringComparison.Ordinal)) return false;
-            if (target.StartsWith(src + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return false;
+            if (target.StartsWith(src + '/', StringComparison.Ordinal)) return false;
         }
         return true;
     }
@@ -46,24 +50,44 @@ public static class DropPolicy
         return DropAction.Cancel; // UI запрашивает у пользователя «Копировать/Переместить»
     }
 
-    /// <summary>Нормализует путь (полный путь без завершающего разделителя).</summary>
-    private static string Normalize(string path)
+    /// <summary>
+    /// Нормализует путь для сравнения: разделители «/», без завершающего.
+    /// </summary>
+    /// <param name="path">Исходный путь.</param>
+    /// <param name="posix">true — POSIX-путь удалённой ФС: GetFullPath неприменим
+    /// (на Windows он превратил бы «/src» в «C:/src»); нормализация только разделителей.</param>
+    private static string Normalize(string path, bool posix = false)
     {
-        try { return Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar); }
+        try
+        {
+            var full = posix
+                ? path.Replace('\\', '/')
+                : Path.GetFullPath(path).Replace(Path.DirectorySeparatorChar, '/');
+            // Корень диска «C:/» и корень POSIX «/» не обрезаем
+            if (full.Length != 3 && full != "/")
+                full = full.TrimEnd('/');
+            return full;
+        }
         catch (Exception) { return path; }
     }
 
     /// <summary>Каталог, содержащий путь (для файла — его каталог, для каталога — он сам).</summary>
-    private static string DirectoryOf(string path)
+    private static string DirectoryOf(string path, IFileSystem? fs = null)
     {
-        var full = Normalize(path);
+        // POSIX-пути (удалённые панели) не прогоняем через GetFullPath
+        var posix = fs?.SupportsPosixPaths ?? false;
+        var full = Normalize(path, posix);
         // Путь без разделителя в конце может быть и файлом, и каталогом;
         // берём имя и проверяем существование как каталог
         try
         {
-            if (Directory.Exists(full)) return full;
+            // VFS-01: проверка через IFileSystem цели (работает и для удалённых панелей)
+            if ((fs ?? new RealFileSystem()).IsDirectory(full)) return full;
         }
         catch (Exception) { /* недоступный путь */ }
-        return Path.GetDirectoryName(full) ?? full;
+        // ВАЖНО: Path.GetDirectoryName на пути с «/» возвращает путь с «\» —
+        // нормализуем результат, иначе сравнение с target проваливается
+        var dir = Path.GetDirectoryName(full);
+        return dir is null ? full : Normalize(dir, posix);
     }
 }

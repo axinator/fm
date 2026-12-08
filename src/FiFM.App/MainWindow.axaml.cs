@@ -676,7 +676,7 @@ public partial class MainWindow : Window
         }
 
         // Валидация: нельзя бросать в себя/подкаталог источника
-        if (!DropPolicy.CanDrop(target.CurrentPath, paths) ||
+        if (!DropPolicy.CanDrop(target.CurrentPath, paths, target.FileSystem) ||
             FiFM.Core.Archives.ArchivePath.IsArchive(target.CurrentPath))
         {
             e.DragEffects = DragDropEffects.None;
