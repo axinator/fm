@@ -44,6 +44,9 @@ public sealed class FileOperations
     /// <summary>Создать каталог. Возвращает результат с описанием ошибки при неудаче.</summary>
     public OperationResult CreateDirectory(string path, string name)
     {
+        // SEC-04: валидация имени перед созданием
+        var nameCheck = PathValidator.ValidateName(name, _fs.SupportsPosixPaths);
+        if (!nameCheck.IsValid) return OperationResult.Fail(0, [nameCheck.Error!]);
         var full = Combine(_fs, path, name);
         if (_fs.Exists(full))
             return OperationResult.Fail(0, [$"«{name}» уже существует"]);
@@ -61,6 +64,9 @@ public sealed class FileOperations
     /// <summary>Создать пустой файл.</summary>
     public OperationResult CreateFile(string path, string name)
     {
+        // SEC-04: валидация имени перед созданием
+        var nameCheck = PathValidator.ValidateName(name, _fs.SupportsPosixPaths);
+        if (!nameCheck.IsValid) return OperationResult.Fail(0, [nameCheck.Error!]);
         var full = Combine(_fs, path, name);
         try
         {
@@ -77,6 +83,9 @@ public sealed class FileOperations
     /// <summary>Переименовать файл или каталог в текущем каталоге.</summary>
     public OperationResult Rename(string path, string newName)
     {
+        // SEC-04: валидация нового имени перед переименованием
+        var nameCheck = PathValidator.ValidateName(newName, _fs.SupportsPosixPaths);
+        if (!nameCheck.IsValid) return OperationResult.Fail(0, [nameCheck.Error!]);
         var dir = GetParentDir(path);
         var dest = Combine(_fs, dir, newName);
         if (string.Equals(path, dest, StringComparison.Ordinal))
