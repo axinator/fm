@@ -151,6 +151,11 @@ public sealed class RealFileSystem : IFileSystem
     public void WriteAllBytes(string path, byte[] data) => File.WriteAllBytes(path, data);
 
     /// <inheritdoc />
+    /// <remarks>Настоящий потоковый доступ: запись буферами без буферизации файла в памяти.</remarks>
+    public Stream OpenWrite(string path) =>
+        new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+
+    /// <inheritdoc />
     public void WriteAllText(string path, string text) => File.WriteAllText(path, text);
 
     /// <summary>Скрытость каталога: атрибут Hidden (Windows) или имя с точки (Unix).</summary>

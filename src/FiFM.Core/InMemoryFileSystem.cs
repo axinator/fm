@@ -285,6 +285,10 @@ public sealed class InMemoryFileSystem : IFileSystem
     }
 
     /// <inheritdoc/>
+    /// <remarks>Адаптер: буферизует и фиксирует содержимое при disposal.</remarks>
+    public Stream OpenWrite(string path) => new WriteBackStream(this, path);
+
+    /// <inheritdoc/>
     public void WriteAllText(string path, string text) =>
         WriteAllBytes(path, System.Text.Encoding.UTF8.GetBytes(text));
 

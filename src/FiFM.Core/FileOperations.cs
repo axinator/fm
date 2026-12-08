@@ -157,12 +157,12 @@ public sealed class FileOperations
                 }
                 else
                 {
-                    // Файл: читаем байты через sourceFs, пишем через destFs
+                    // Файл: потоковое копирование через OpenRead/OpenWrite (VFS-03),
+                    // без загрузки файла целиком в память и без временных файлов.
                     // (пути разных ФС несовместимы, поэтому без CopyFile)
-                    var data = sourceFs.ReadAllBytes(item.FullPath);
                     if (!overwrite && destFs.Exists(dest))
                         throw new IOException($"Файл уже существует: {dest}");
-                    destFs.WriteAllBytes(dest, data);
+                    CopyStream(sourceFs, item.FullPath, destFs, dest);
                     if (deleteSource) sourceFs.DeleteFile(item.FullPath);
                 }
                 done++;
@@ -190,11 +190,26 @@ public sealed class FileOperations
             }
             else
             {
-                var data = sourceFs.ReadAllBytes(entry.FullPath);
                 if (!overwrite && destFs.Exists(dest)) continue;
-                destFs.WriteAllBytes(dest, data);
+                CopyStream(sourceFs, entry.FullPath, destFs, dest);
             }
         }
+    }
+
+    /// <summary>Размер буфера потокового копирования (VFS-03).</summary>
+    private const int CopyBufferSize = 64 * 1024;
+
+    /// <summary>
+    /// Потоковое копирование файла между любыми IFileSystem (VFS-03):
+    /// читает источник буферами и пишет в приёмник, без загрузки файла
+    /// целиком в память и без временных файлов.
+    /// </summary>
+    internal static void CopyStream(IFileSystem sourceFs, string sourcePath,
+        IFileSystem destFs, string destPath)
+    {
+        using var source = sourceFs.OpenRead(sourcePath);
+        using var dest = destFs.OpenWrite(destPath);
+        source.CopyTo(dest, CopyBufferSize);
     }
 
     /// <summary>Общая реализация копирования/перемещения с прогрессом.</summary>

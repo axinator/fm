@@ -79,6 +79,17 @@ public interface IFileSystem
     /// <summary>Запись байтов в файл (создаёт/перезаписывает).</summary>
     void WriteAllBytes(string path, byte[] data);
 
+    /// <summary>
+    /// Открывает поток записи файла без буферизации всего файла в памяти
+    /// (VFS-03: потоковая передача без временных файлов).
+    /// Реализации с потоковым API отдают настоящий поток;
+    /// по умолчанию — адаптер, который буферизует данные и фиксирует их
+    /// через <see cref="WriteAllBytes"/> при disposal.
+    /// </summary>
+    Stream OpenWrite(string path)
+    {
+        return new WriteBackStream(this, path);
+    }
     /// <summary>Запись текста в файл (создаёт/перезаписывает).</summary>
     void WriteAllText(string path, string text);
 
@@ -106,3 +117,50 @@ public interface IFileSystem
 /// <param name="ShowHidden">Показывать скрытые элементы.</param>
 /// <param name="FilterMask">Маска имени, например "*.txt"; null — все файлы.</param>
 public readonly record struct DirectoryListOptions(bool ShowHidden = true, string? FilterMask = null);
+
+/// <summary>
+/// Адаптер потока записи по умолчанию (VFS-03): буферизует данные в памяти
+/// и при disposal фиксирует их через <see cref="IFileSystem.WriteAllBytes"/>.
+/// Используется провайдерами без настоящего потокового API записи.
+/// </summary>
+internal sealed class WriteBackStream : Stream
+{
+    private readonly IFileSystem _fs;
+    private readonly string _path;
+    private readonly MemoryStream _buffer = new();
+    private bool _disposed;
+
+    public WriteBackStream(IFileSystem fs, string path)
+    {
+        _fs = fs;
+        _path = path;
+    }
+
+    public override bool CanRead => false;
+    public override bool CanSeek => false;
+    public override bool CanWrite => true;
+    public override long Length => throw new NotSupportedException();
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+    public override void Flush() { }
+
+    public override int Read(byte[] buffer, int offset, int count) =>
+        throw new NotSupportedException("Поток только для записи");
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => _buffer.Write(buffer, offset, count);
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && !_disposed)
+        {
+            _disposed = true;
+            _fs.WriteAllBytes(_path, _buffer.ToArray());
+            _buffer.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+}

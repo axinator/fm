@@ -196,6 +196,10 @@ public sealed class SftpFileSystem : IFileSystem, IDisposable
     }
 
     /// <inheritdoc/>
+    /// <remarks>Настоящий потоковый канал SFTP: запись без буферизации файла в памяти.</remarks>
+    public Stream OpenWrite(string path) => _client.Create(path);
+
+    /// <inheritdoc/>
     public void WriteAllText(string path, string text) =>
         WriteAllBytes(path, System.Text.Encoding.UTF8.GetBytes(text));
 
