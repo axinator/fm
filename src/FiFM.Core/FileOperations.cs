@@ -33,8 +33,13 @@ public sealed record OperationResult(bool Succeeded, int ProcessedCount, IReadOn
 public sealed class FileOperations
 {
     private readonly IFileSystem _fs;
+    private readonly Trash.TrashService? _trash;
 
-    public FileOperations(IFileSystem fs) => _fs = fs;
+    public FileOperations(IFileSystem fs, Trash.TrashService? trash = null)
+    {
+        _fs = fs;
+        _trash = trash;
+    }
 
     /// <summary>Создать каталог. Возвращает результат с описанием ошибки при неудаче.</summary>
     public OperationResult CreateDirectory(string path, string name)
@@ -90,16 +95,34 @@ public sealed class FileOperations
     }
 
     /// <summary>Удалить выбранные элементы (рекурсивно для каталогов).</summary>
-    public OperationResult Delete(IReadOnlyList<FileEntry> items)
+    public OperationResult Delete(IReadOnlyList<FileEntry> items) => Delete(items, toTrash: false);
+
+    /// <summary>
+    /// Удалить выбранные элементы. При <paramref name="toTrash"/> и поддерживаемой
+    /// корзине элементы переносятся в корзину (OPS-04, восстановление из ОС);
+    /// иначе — безвозвратное рекурсивное удаление.
+    /// </summary>
+    public OperationResult Delete(IReadOnlyList<FileEntry> items, bool toTrash)
     {
         var errors = new List<string>();
         int done = 0;
+        bool useTrash = toTrash && _trash is { IsSupported: true };
         foreach (var item in items)
         {
             try
             {
-                if (item.IsDirectory) _fs.DeleteDirectory(item.FullPath);
-                else _fs.DeleteFile(item.FullPath);
+                if (useTrash)
+                {
+                    _trash!.SendToTrash(item.FullPath);
+                }
+                else if (item.IsDirectory)
+                {
+                    _fs.DeleteDirectory(item.FullPath);
+                }
+                else
+                {
+                    _fs.DeleteFile(item.FullPath);
+                }
                 done++;
             }
             catch (Exception ex)

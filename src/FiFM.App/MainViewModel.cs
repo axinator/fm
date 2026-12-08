@@ -291,19 +291,25 @@ public sealed class MainViewModel
         UpdateAll();
     });
 
-    /// <summary>Удалить выделенное (F8); подтверждение — по настройке ConfirmDelete.</summary>
+    /// <summary>Удалить выделенное (F8); подтверждение — по настройке ConfirmDelete;
+    /// в корзину — по настройке UseRecycleBin (OPS-04, только локальные ФС).</summary>
     public ICommand DeleteCommand => new RelayCommand(async () =>
     {
         var items = Active.Model.Entries.Where(e => Active.Model.SelectedPaths.Contains(e.FullPath)).ToList();
         if (items.Count == 0) return;
         if (InArchive) { Active.StatusText = "Удаление внутри архива недоступно"; return; }
+
+        // Корзина доступна только для локальных ФС (не POSIX-панели FTP/SFTP)
+        bool toTrash = Config.UseRecycleBin && !Active.FileSystem.SupportsPosixPaths;
         if (Config.ConfirmDelete)
         {
-            var confirm = await UiHelpers.Confirm("Подтверждение удаления",
-                $"Удалить {items.Count} элемент(ов) безвозвратно?");
+            var question = toTrash
+                ? $"Переместить {items.Count} элемент(ов) в корзину?"
+                : $"Удалить {items.Count} элемент(ов) безвозвратно?";
+            var confirm = await UiHelpers.Confirm("Подтверждение удаления", question);
             if (!confirm) return;
         }
-        var result = Active.Operations.Delete(items);
+        var result = Active.Operations.Delete(items, toTrash);
         ReportResult(result);
         UpdateAll();
     });

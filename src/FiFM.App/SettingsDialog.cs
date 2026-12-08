@@ -16,6 +16,7 @@ public sealed class SettingsDialog : Window
 
     private readonly CheckBox _showHidden;
     private readonly CheckBox _confirmDelete;
+    private readonly CheckBox _useRecycleBin;
     private readonly ComboBox _theme;
     private readonly ComboBox _leftSort;
     private readonly CheckBox _leftDescending;
@@ -50,6 +51,7 @@ public sealed class SettingsDialog : Window
         // Инициализация элементами из текущей конфигурации
         _showHidden = new CheckBox { Content = "Показывать скрытые файлы", IsChecked = vm.Config.ShowHidden };
         _confirmDelete = new CheckBox { Content = "Спрашивать подтверждение удаления (F8)", IsChecked = vm.Config.ConfirmDelete };
+        _useRecycleBin = new CheckBox { Content = "Удалять в корзину (если поддерживается)", IsChecked = vm.Config.UseRecycleBin };
         _theme = ThemeCombo(vm.Config.Theme);
         _leftSort = SortCombo(vm.Config.Left.SortColumn);
         _leftDescending = new CheckBox { Content = "По убыванию", IsChecked = vm.Config.Left.SortDescending };
@@ -74,6 +76,7 @@ public sealed class SettingsDialog : Window
         body.Children.Add(themeRow);
         body.Children.Add(new TextBlock { Text = "Операции", FontWeight = Avalonia.Media.FontWeight.Bold });
         body.Children.Add(_confirmDelete);
+        body.Children.Add(_useRecycleBin);
         body.Children.Add(_status);
         body.Children.Add(Buttons());
         Content = body;
@@ -137,6 +140,7 @@ public sealed class SettingsDialog : Window
     {
         _vm.Config.ShowHidden = _showHidden.IsChecked == true;
         _vm.Config.ConfirmDelete = _confirmDelete.IsChecked == true;
+        _vm.Config.UseRecycleBin = _useRecycleBin.IsChecked == true;
         _vm.Config.Theme = Themes[_theme.SelectedIndex].Theme;
         _vm.Config.Left.SortColumn = SortColumns[_leftSort.SelectedIndex].Column;
         _vm.Config.Left.SortDescending = _leftDescending.IsChecked == true;

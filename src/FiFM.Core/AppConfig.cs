@@ -70,6 +70,12 @@ public sealed class AppConfig
     /// <summary>Спрашивать подтверждение перед удалением (F8).</summary>
     public bool ConfirmDelete { get; set; } = true;
 
+    /// <summary>
+    /// Удалять в корзину ОС вместо безвозвратного удаления (OPS-04).
+    /// Действует только для локальных ФС и поддерживаемых ОС.
+    /// </summary>
+    public bool UseRecycleBin { get; set; } = true;
+
     /// <summary>Тема оформления: системная, светлая или тёмная.</summary>
     public AppTheme Theme { get; set; } = AppTheme.System;
 
@@ -101,6 +107,7 @@ public sealed class AppConfig
     {
         ShowHidden = ShowHidden,
         ConfirmDelete = ConfirmDelete,
+        UseRecycleBin = UseRecycleBin,
         Theme = Theme,
         Left = new PanelConfig
         {

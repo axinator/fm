@@ -57,7 +57,7 @@ public partial class MainWindow : Window
 
         var fs = new RealFileSystem();
         _fs = fs;
-        _ops = new FileOperations(fs);
+        _ops = new FileOperations(fs, new FiFM.Core.Trash.TrashService(fs));
         var cwd = Environment.CurrentDirectory;
 
         // Конфигурация: JSON в %APPDATA%\FiFM / ~/.config/fifm

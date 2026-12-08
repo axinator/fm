@@ -17,7 +17,9 @@ public sealed class PanelViewModel : INotifyPropertyChanged
     public PanelViewModel(IFileSystem fs, PanelModel model)
     {
         _model = model;
-        Operations = new FileOperations(fs);
+        // Корзина (OPS-04): бэкенд определяется по ОС; для не поддерживаемых
+        // ОС FileOperations откатывается к безвозвратному удалению
+        Operations = new FileOperations(fs, new FiFM.Core.Trash.TrashService(fs));
         _model.Changed += () => Refresh();
         Items.Clear();
         Refresh();
