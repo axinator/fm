@@ -107,7 +107,7 @@ fm/
 │       ├── ThemeHelper.cs        применение светлой/тёмной/системной темы
 │       └── UiHelpers.cs         диалоги ввода, просмотра и свойств
 └── tests/
-    └── FiFM.Core.Tests/       — 300 юнит-тестов (xUnit)
+    └── FiFM.Core.Tests/       — 401 юнит-тестов (xUnit)
 ```
 
 ## Сборка и запуск
@@ -123,7 +123,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 
 ## Тестирование
 
-Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 385 тестов):
+Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 401 тестов):
 
 | Область | Тесты |
 |---|---|
@@ -147,6 +147,8 @@ dotnet run --project src/FiFM.App   # запуск приложения
 | Диски | DriveServiceTests (поиск диска, циклическое переключение) |
 | Конфигурация | AppConfigTests (round-trip JSON, дефолты, повреждённый файл) |
 | Возможности ФС | FsCapabilitiesTests (матрица capabilities провайдеров, деградация UI по флагам — VFS-02) |
+| Пути | FsPathTests (нормализация слэшей/диска, .. без zip-slip, Parent/Name/Extension — VFS-04) |
+| Потоковая передача | StreamingTransferTests (OpenWrite-адаптер, потоковое копирование крупных файлов и деревьев — VFS-03) |
 | Запуск процессов | LauncherServiceTests (через подменный IProcessStarter) |
 
 ## Документация пользователя

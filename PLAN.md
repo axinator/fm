@@ -59,6 +59,8 @@ fm.sln
 - QA-05 — Avalonia 12 ✔ (миграция выполнена, ADR: docs/adr/ADR-001-avalonia-12.md)
 - VFS-02 — FsCapabilities ✔ (модель возможностей провайдеров, деградация UI по флагам; 376 тестов)
 - VFS-01 — Единый контракт IFileSystem ✔ (потоковый OpenRead, ChecksumService/просмотрщик/DropPolicy через IFileSystem; 385 тестов)
+- VFS-03 — Потоковая передача ✔ (OpenWrite + адаптер, TransferCross без временных файлов; 401 тестов)
+- VFS-04 — FsPath ✔ (тип пути: нормализация, .. без zip-slip, Parent/Name/Extension; 401 тестов)
 ## 6. Итог приёмки
 - `dotnet build` — 0 ошибок, 0 предупреждений.
 - `dotnet test` — 71 тест, все зелёные (ядро: файловая система, операции,
