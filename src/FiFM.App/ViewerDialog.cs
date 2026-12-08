@@ -28,28 +28,35 @@ public sealed class ViewerDialog : Window
     private const int HexLimit = 256 * 1024;     // hex: 256 КБ
 
     /// <summary>Создаёт просмотрщик файла.</summary>
-    public ViewerDialog(string path)
+    /// <param name="path">Путь просматриваемого файла.</param>
+    /// <param name="fileSystem">Провайдер ФС панели (VFS-01: просмотр работает через IFileSystem).</param>
+    public ViewerDialog(string path, IFileSystem? fileSystem = null)
     {
+        _fs = fileSystem ?? new RealFileSystem();
+
         Title = $"Просмотр — {Path.GetFileName(path)}";
         Width = 900;
         Height = 640;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var tabs = new TabControl();
-        tabs.Items.Add(new TabItem { Header = "Текст", Content = BuildTextTab(path) });
-        tabs.Items.Add(new TabItem { Header = "Hex", Content = BuildHexTab(path) });
-        tabs.Items.Add(new TabItem { Header = "Картинка", Content = BuildImageTab(path) });
+        tabs.Items.Add(new TabItem { Header = "Текст", Content = BuildTextTab(_fs, path) });
+        tabs.Items.Add(new TabItem { Header = "Hex", Content = BuildHexTab(_fs, path) });
+        tabs.Items.Add(new TabItem { Header = "Картинка", Content = BuildImageTab(_fs, path) });
 
         Content = tabs;
     }
 
+    /// <summary>Провайдер ФС источника (панель, из которой открыт просмотрщик).</summary>
+    private readonly IFileSystem _fs;
+
     /// <summary>Вкладка «Текст»: декодированный текст в определённой кодировке.</summary>
-    private static Control BuildTextTab(string path)
+    private static Control BuildTextTab(IFileSystem fs, string path)
     {
         TextPreview preview;
         try
         {
-            preview = ChunkedTextReader.Read(path, TextLimit);
+            preview = ChunkedTextReader.Read(fs, path, TextLimit);
         }
         catch (Exception ex)
         {
@@ -66,11 +73,11 @@ public sealed class ViewerDialog : Window
     }
 
     /// <summary>Вкладка «Hex»: шестнадцатеричный дамп первых байтов.</summary>
-    private static Control BuildHexTab(string path)
+    private static Control BuildHexTab(IFileSystem fs, string path)
     {
         try
         {
-            var bytes = ChunkedTextReader.ReadBytes(path, HexLimit);
+            var bytes = ChunkedTextReader.ReadBytes(fs, path, HexLimit);
             var lines = HexDump.Format(bytes, HexLimit);
             return MakeReadOnlyBox(string.Join("\n", lines));
         }
@@ -81,7 +88,7 @@ public sealed class ViewerDialog : Window
     }
 
     /// <summary>Вкладка «Картинка»: изображение, если формат поддерживается.</summary>
-    private static Control BuildImageTab(string path)
+    private static Control BuildImageTab(IFileSystem fs, string path)
     {
         var ext = Path.GetExtension(path).ToLowerInvariant();
         if (!ImageExtensions.Contains(ext))
@@ -89,7 +96,12 @@ public sealed class ViewerDialog : Window
 
         try
         {
-            var bitmap = new Bitmap(path);
+            // Чтение через IFileSystem.OpenRead: работает с любой ФС панели (VFS-01)
+            using var stream = fs.OpenRead(path);
+            var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            memory.Position = 0;
+            var bitmap = new Bitmap(memory);
             return new Image
             {
                 Source = bitmap,

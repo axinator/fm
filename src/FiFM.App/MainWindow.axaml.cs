@@ -919,7 +919,7 @@ public partial class MainWindow : Window
     /// <summary>Просмотрщик файла (F3): вкладки текст/hex/картинка.</summary>
     private async void ShowViewerDialog(string path)
     {
-        var dialog = new ViewerDialog(path);
+        var dialog = new ViewerDialog(path, _vm.Active.FileSystem);
         await dialog.ShowDialog(this);
     }
 

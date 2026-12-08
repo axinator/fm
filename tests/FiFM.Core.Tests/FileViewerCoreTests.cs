@@ -227,4 +227,45 @@ public class FileViewerCoreTests : TempDirFixture
         var bytes = ChunkedTextReader.ReadBytes(path, 1024);
         Assert.Equal(3, bytes.Length);
     }
+
+    // ===================== ChunkedTextReader через IFileSystem (VFS-01) =====================
+
+    [Fact]
+    public void Read_ЧерезInMemory_ДекодируетТекст()
+    {
+        // VFS-01: просмотрщик работает через IFileSystem без прямых System.IO.
+        var fs = new InMemoryFileSystem();
+        fs.CreateDirectory("/docs");
+        fs.WriteAllText("/docs/note.txt", "привет");
+
+        var preview = ChunkedTextReader.Read(fs, "/docs/note.txt");
+
+        Assert.Equal("привет", preview.Text);
+        Assert.False(preview.Truncated);
+        Assert.False(preview.IsBinary);
+    }
+
+    [Fact]
+    public void Read_ЧерезInMemory_ОбрезкаПриПревышенииЛимита()
+    {
+        var fs = new InMemoryFileSystem();
+        fs.WriteAllText("/big.txt", new string('A', 500));
+
+        var preview = ChunkedTextReader.Read(fs, "/big.txt", maxBytes: 100);
+
+        Assert.Equal(100, preview.Text.Length);
+        Assert.True(preview.Truncated);
+    }
+
+    [Fact]
+    public void ReadBytes_ЧерезInMemory_Ограничение()
+    {
+        var fs = new InMemoryFileSystem();
+        fs.WriteAllBytes("/blob.bin", Enumerable.Range(1, 300).Select(i => (byte)i).ToArray());
+
+        var bytes = ChunkedTextReader.ReadBytes(fs, "/blob.bin", 64);
+
+        Assert.Equal(64, bytes.Length);
+        Assert.Equal(1, bytes[0]);
+    }
 }

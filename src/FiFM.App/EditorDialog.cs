@@ -40,7 +40,7 @@ public sealed class EditorDialog : Window
         TextPreview preview;
         try
         {
-            preview = ChunkedTextReader.Read(path);
+            preview = ChunkedTextReader.Read(_fs, path);
         }
         catch (Exception ex)
         {

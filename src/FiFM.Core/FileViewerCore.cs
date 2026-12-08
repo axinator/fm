@@ -172,32 +172,46 @@ public static class ChunkedTextReader
     /// <summary>
     /// Читает файл чанками до <paramref name="maxBytes"/> байтов, декодирует
     /// текст в определённой кодировке и определяет бинарность.
+    /// Использует локальную ФС (для совместимости со старым API).
     /// </summary>
     public static TextPreview Read(string path, int maxBytes = DefaultMaxBytes)
-    {
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        => Read(new RealFileSystem(), path, maxBytes);
 
-        // Выборка для определения кодировки/бинарности
-        var header = new byte[Math.Min(SampleSize, fs.Length)];
-        ReadFull(fs, header, 0, header.Length);
+    /// <summary>
+    /// Читает файл через указанный провайдер ФС (VFS-01: просмотрщик
+    /// работает только через IFileSystem, без прямых System.IO вызовов).
+    /// </summary>
+    public static TextPreview Read(IFileSystem fs, string path, int maxBytes = DefaultMaxBytes)
+    {
+        using var stream = fs.OpenRead(path);
+
+        // Выборка для определения кодировки/бинарности (для потоков без длины — SampleSize;
+        // хвост нулями не дополняем, иначе ложные срабатывания детекторов на малых файлах)
+        int headerLen = SampleSize;
+        if (stream.CanSeek) headerLen = (int)Math.Min(SampleSize, stream.Length);
+        var header = new byte[headerLen];
+        ReadFull(stream, header, 0, header.Length);
 
         var encoding = EncodingDetector.Detect(header);
         bool binary = BinaryDetector.IsBinary(header);
 
         // Возврат к началу: выборка продвинула Position
-        fs.Seek(0, SeekOrigin.Begin);
+        if (stream.CanSeek) stream.Seek(0, SeekOrigin.Begin);
 
         // Чтение чанками до лимита
         var buffer = new byte[maxBytes];
         int total = 0;
         while (total < maxBytes)
         {
-            int n = fs.Read(buffer, total, maxBytes - total);
+            int n = stream.Read(buffer, total, maxBytes - total);
             if (n == 0) break; // конец файла
             total += n;
         }
 
-        bool truncated = fs.Position < fs.Length;
+        // Обрезанность: потоки без CanSeek считаем обрезанными при полном лимите
+        bool truncated = stream.CanSeek
+            ? stream.Position < stream.Length
+            : total >= maxBytes;
         string text = encoding.GetString(buffer, 0, total);
         // GetString не отбрасывает BOM автоматически — снимаем его вручную
         if (text.Length > 0 && text[0] == '\uFEFF') text = text.Substring(1);
@@ -207,25 +221,34 @@ public static class ChunkedTextReader
 
     /// <summary>
     /// Читает не более <paramref name="maxBytes"/> первых байтов файла (для hex-режима).
+    /// Использует локальную ФС (для совместимости со старым API).
     /// </summary>
     public static byte[] ReadBytes(string path, int maxBytes)
+        => ReadBytes(new RealFileSystem(), path, maxBytes);
+
+    /// <summary>
+    /// Читает не более <paramref name="maxBytes"/> первых байтов файла
+    /// через указанный провайдер ФС (VFS-01).
+    /// </summary>
+    public static byte[] ReadBytes(IFileSystem fs, string path, int maxBytes)
     {
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        var buffer = new byte[Math.Min(maxBytes, fs.Length)];
-        ReadFull(fs, buffer, 0, buffer.Length);
+        using var stream = fs.OpenRead(path);
+        long len = stream.CanSeek ? stream.Length : maxBytes;
+        var buffer = new byte[Math.Min(maxBytes, len)];
+        ReadFull(stream, buffer, 0, buffer.Length);
         return buffer;
     }
 
     /// <summary>Размер выборки для определения кодировки/бинарности.</summary>
     private const int SampleSize = 8192;
 
-    /// <summary>Читает строго <paramref name="count"/> байт (или до конца файла).</summary>
-    private static void ReadFull(FileStream fs, byte[] buffer, int offset, int count)
+    /// <summary>Читает строго <paramref name="count"/> байт (или до конца потока).</summary>
+    private static void ReadFull(Stream stream, byte[] buffer, int offset, int count)
     {
         int read = 0;
         while (read < count)
         {
-            int n = fs.Read(buffer, offset + read, count - read);
+            int n = stream.Read(buffer, offset + read, count - read);
             if (n == 0) break;
             read += n;
         }
