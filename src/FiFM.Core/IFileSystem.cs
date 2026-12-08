@@ -1,5 +1,7 @@
 namespace FiFM.Core;
 
+using System.IO;
+
 /// <summary>
 /// Абстракция файловой системы. Позволяет подменять реальную ФС
 /// в тестах и изолировать ядро от конкретной платформы.
@@ -60,6 +62,19 @@ public interface IFileSystem
 
     /// <summary>Чтение содержимого файла целиком в байтах.</summary>
     byte[] ReadAllBytes(string path);
+
+    /// <summary>
+    /// Открывает поток чтения файла без загрузки его целиком в память
+    /// (VFS-01/VFS-03: сервисы работают потоково, без временных файлов).
+    /// Реализации с поддержкой отдают настоящий потоковый поток;
+    /// по умолчанию — адаптер поверх <see cref="ReadAllBytes"/>
+    /// (для провайдеров без потокового API).
+    /// </summary>
+    Stream OpenRead(string path)
+    {
+        if (!Exists(path)) throw new FileNotFoundException($"Файл не найден: {path}", path);
+        return new MemoryStream(ReadAllBytes(path));
+    }
 
     /// <summary>Запись байтов в файл (создаёт/перезаписывает).</summary>
     void WriteAllBytes(string path, byte[] data);

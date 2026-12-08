@@ -57,16 +57,26 @@ public sealed class ChecksumService
     /// <summary>Размер буфера чтения файла.</summary>
     private const int BufferSize = 128 * 1024;
 
+    /// <summary>Провайдер ФС, через который читаются файлы (VFS-01: без прямых System.IO).</summary>
+    private readonly IFileSystem _fs;
+
+    /// <summary>Создаёт сервис для указанной файловой системы (по умолчанию — локальная).</summary>
+    public ChecksumService(IFileSystem? fileSystem = null)
+    {
+        _fs = fileSystem ?? new RealFileSystem();
+    }
+
     /// <summary>Вычисляет контрольную сумму файла указанным алгоритмом.</summary>
     /// <exception cref="FileNotFoundException">Файл не найден.</exception>
     public string HashFile(string path, ChecksumAlgorithm algorithm)
     {
-        if (!File.Exists(path))
+        if (!_fs.Exists(path))
             throw new FileNotFoundException($"Файл не найден: {path}", path);
 
-        // Потоковое хеширование: файл читается буферами (подходит для больших файлов)
+        // Потоковое хеширование через IFileSystem.OpenRead: файл читается
+        // буферами и не загружается в память целиком (подходит для больших файлов)
         using var hash = HashAlgorithm(algorithm);
-        using var stream = File.OpenRead(path);
+        using var stream = _fs.OpenRead(path);
         var buffer = new byte[BufferSize];
         int read;
         while ((read = stream.Read(buffer)) > 0)

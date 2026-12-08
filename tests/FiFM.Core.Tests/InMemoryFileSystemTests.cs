@@ -1,3 +1,4 @@
+using System.IO;
 using FiFM.Core;
 
 namespace FiFM.Core.Tests;
@@ -238,5 +239,58 @@ public class InMemoryFileSystemTests
         Assert.True(result.Succeeded);
         Assert.Equal("AAA", fs.ReadAllText("/dest/a.txt"));
         Assert.True(fs.Exists("/work/a.txt")); // источник не удалён при копировании
+    }
+
+    [Fact]
+    public void OpenRead_InMemory_ВозвращаетПотокБезИзмененияСостояния()
+    {
+        // VFS-01/VFS-03: потоковое чтение без временных файлов.
+        var fs = new InMemoryFileSystem();
+        fs.WriteAllText("/a.txt", "data");
+
+        using var stream = fs.OpenRead("/a.txt");
+        using var reader = new StreamReader(stream);
+        Assert.Equal("data", reader.ReadToEnd());
+        // Изменение потока не должно влиять на хранилище ФС
+        Assert.Equal("data", fs.ReadAllText("/a.txt"));
+    }
+
+    [Fact]
+    public void OpenRead_Missing_ThrowsFileNotFound()
+    {
+        var fs = new InMemoryFileSystem();
+        Assert.Throws<FileNotFoundException>(() => fs.OpenRead("/ghost.txt"));
+    }
+
+    [Fact]
+    public void OpenRead_ПоУмолчанию_АдаптерПоверхReadAllBytes()
+    {
+        // Провайдер без переопределения OpenRead получает корректный адаптер.
+        var fs = new StubFsNoOpenRead();
+        using var stream = ((IFileSystem)fs).OpenRead("/any");
+        var buffer = new byte[3];
+        Assert.Equal(3, stream.Read(buffer));
+        Assert.Equal([1, 2, 3], buffer);
+    }
+
+    /// <summary>Провайдер без своего OpenRead — проверяет дефолтную реализацию интерфейса.</summary>
+    private sealed class StubFsNoOpenRead : IFileSystem
+    {
+        public IReadOnlyList<string> GetRoots() => [];
+        public bool Exists(string path) => true;
+        public bool IsDirectory(string path) => false;
+        public IReadOnlyList<FileEntry> ListDirectory(string path, DirectoryListOptions options) => [];
+        public void CreateDirectory(string path) { }
+        public bool CreateFile(string path) => false;
+        public void Move(string source, string dest) { }
+        public void CopyFile(string sourceFile, string destFile, bool overwrite) { }
+        public void CopyDirectory(string sourceDir, string destDir, bool overwrite) { }
+        public void DeleteFile(string path) { }
+        public void DeleteDirectory(string path) { }
+        public long GetFreeSpace(string path) => 0;
+        public string ReadAllText(string path) => "";
+        public byte[] ReadAllBytes(string path) => [1, 2, 3];
+        public void WriteAllBytes(string path, byte[] data) { }
+        public void WriteAllText(string path, string text) { }
     }
 }

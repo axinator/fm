@@ -999,7 +999,7 @@ public partial class MainWindow : Window
             .Where(p => entries.FirstOrDefault(x =>
                 string.Equals(x.FullPath, p, StringComparison.Ordinal)) is { IsDirectory: false })
             .ToList();
-        var dialog = new ChecksumDialog(paths);
+        var dialog = new ChecksumDialog(paths, _vm.Active.FileSystem);
         dialog.Show(this);
     }
 

@@ -234,6 +234,35 @@ public class ChecksumTests
         Assert.Equal(ChecksumStatus.Missing, result.Status);
     }
 
+    [Fact]
+    public void HashFile_ViaInMemoryFileSystem_РаботаетБезРеальнойФС()
+    {
+        // VFS-01: сервис контрольных сумм работает через IFileSystem,
+        // значит может хешировать файлы виртуальной ФС без System.IO.
+        var fs = new InMemoryFileSystem();
+        fs.CreateDirectory("/docs");
+        fs.WriteAllText("/docs/report.txt", "hello");
+
+        var service = new ChecksumService(fs);
+        // Эталонный MD5 строки "hello"
+        Assert.Equal("5d41402abc4b2a76b9719d911017c592", service.HashFile("/docs/report.txt", ChecksumAlgorithm.Md5));
+    }
+
+    [Fact]
+    public void VerifyList_ViaInMemoryFileSystem_ОтносительныеПути()
+    {
+        // Проверка списка «hash  путь» на виртуальной ФС, baseDir разрешает относительный путь.
+        var fs = new InMemoryFileSystem();
+        fs.CreateDirectory("/docs");
+        fs.WriteAllText("/docs/a.txt", "abc");
+
+        var service = new ChecksumService(fs);
+        var list = "900150983cd24fb0d6963f7d28e17f72  a.txt"; // md5("abc")
+        var results = service.VerifyList(list, ChecksumAlgorithm.Md5, baseDir: "/docs");
+
+        var single = Assert.Single(results);
+        Assert.Equal(ChecksumStatus.Ok, single.Status);
+    }
     /// <summary>Создаёт временный каталог с уникальным именем.</summary>
     private static string CreateTempDir()
     {

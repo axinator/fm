@@ -185,6 +185,10 @@ public sealed class SftpFileSystem : IFileSystem, IDisposable
     }
 
     /// <inheritdoc/>
+    /// <remarks>Настоящий потоковый канал SFTP без загрузки файла в память.</remarks>
+    public Stream OpenRead(string path) => _client.OpenRead(path);
+
+    /// <inheritdoc/>
     public void WriteAllBytes(string path, byte[] data)
     {
         using var stream = new MemoryStream(data);

@@ -29,14 +29,17 @@ public sealed class ChecksumRow
 /// </summary>
 public sealed class ChecksumDialog : Window
 {
-    private readonly ChecksumService _service = new();
+    private readonly ChecksumService _service;
     private readonly ObservableCollection<ChecksumRow> _rows = new();
     private readonly ComboBox _algorithm = new();
     private readonly TextBox _status = new() { IsReadOnly = true };
 
     /// <summary>Создаёт диалог для списка файлов активной панели.</summary>
-    public ChecksumDialog(IReadOnlyList<string> filePaths)
+    /// <param name="filePaths">Пути выделенных файлов.</param>
+    /// <param name="fileSystem">Провайдер ФС панели (VFS-01: сервисы работают через IFileSystem).</param>
+    public ChecksumDialog(IReadOnlyList<string> filePaths, IFileSystem? fileSystem = null)
     {
+        _service = new ChecksumService(fileSystem);
         Title = "Контрольные суммы";
         SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;

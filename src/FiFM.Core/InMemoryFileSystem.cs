@@ -268,6 +268,13 @@ public sealed class InMemoryFileSystem : IFileSystem
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// Поток поверх копии содержимого: хранилище отдаёт копию, чтобы
+    /// вызывающий не мог изменить состояние ФС напрямую.
+    /// </remarks>
+    public Stream OpenRead(string path) => new MemoryStream(ReadAllBytes(path), writable: false);
+
+    /// <inheritdoc/>
     public void WriteAllBytes(string path, byte[] data)
     {
         var p = Normalize(path);

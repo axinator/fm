@@ -140,6 +140,14 @@ public sealed class RealFileSystem : IFileSystem
     public byte[] ReadAllBytes(string path) => File.ReadAllBytes(path);
 
     /// <inheritdoc />
+    /// <remarks>Настоящий потоковый доступ: файл читается буферами без загрузки в память.</remarks>
+    public Stream OpenRead(string path)
+    {
+        if (!File.Exists(path)) throw new FileNotFoundException($"Файл не найден: {path}", path);
+        return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+    }
+
+    /// <inheritdoc />
     public void WriteAllBytes(string path, byte[] data) => File.WriteAllBytes(path, data);
 
     /// <inheritdoc />
