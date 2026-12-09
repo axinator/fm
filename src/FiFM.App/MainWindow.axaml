@@ -39,6 +39,7 @@
         <KeyBinding Gesture="Tab" Command="{Binding SwitchPanelCommand}" />
         <KeyBinding Gesture="Ctrl+R" Command="{Binding RefreshCommand}" />
         <KeyBinding Gesture="F10" Command="{Binding SyncCommand}" />
+        <KeyBinding Gesture="F11" Command="{Binding ToggleCommandBarCommand}" />
         <KeyBinding Gesture="Ctrl+Shift+D" Command="{Binding DiffCommand}" />
         <KeyBinding Gesture="Ctrl+Shift+N" Command="{Binding NewTabCommand}" />
         <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseTabCommand}" />
@@ -137,6 +138,16 @@
         <TextBlock DockPanel.Dock="Bottom"
                    Margin="2,6,2,0"
                    Text="{Binding StatusText}" />
+
+        <!-- ===== Командная строка под панелями (CMD-01, F11) ===== -->
+        <StackPanel Name="CommandBar" DockPanel.Dock="Bottom" Margin="0,6,0,0"
+                    Orientation="Vertical" IsVisible="False">
+            <TextBox Name="CmdInput" KeyDown="OnCmdInputKeyDown"
+                     PlaceholderText="Команда: cd, pwd, dir, echo или внешняя программа…" />
+            <TextBox Name="CmdOutput" IsReadOnly="True" Height="110" Margin="0,4,0,0"
+                     AcceptsReturn="True" TextWrapping="Wrap"
+                     FontFamily="Consolas" />
+        </StackPanel>
 
         <!-- ===== Панель вкладок (строится кодом: вкладки + кнопка «+») ===== -->
         <StackPanel Name="TabStrip" DockPanel.Dock="Top" Orientation="Horizontal"

@@ -80,6 +80,10 @@ fm.sln
 - ARC-07 — Защита от zip-slip/zip-bomb ✔ (ArchiveSafety: имена записей, лимиты ArchiveLimits, ZipArchiveProvider; 552 теста)
 - ARC-01/ARC-02 — Создание и модификация архивов ✔ (ArchiveCreator: CreateZip/AddToZip/RemoveFromZip; Ctrl+P «Упаковать в ZIP», удаление записей из ZIP-панели по F8; 565 тестов)
 - ARC-03 — Форматы 7z/RAR/zst ✔ частично (SharpCompress: чтение 7z/rar; BCL ZstandardStream: .zst; схема ArchivePath.Arc; bz2/xz — нет поддержки в BCL/SharpCompress; 579 тестов)
+
+### Этап 21 — Командная строка и автоматизация (docs/PLAN-18-27.md)
+
+- CMD-01 — Командная строка под панелями ✔ (CommandShell: cd/pwd/echo/dir+ls, внешние команды через cmd/sh с захватом вывода и кода возврата, история команд; панель под панелями по F11; 18 тестов, итого 597)
 ## 6. Итог приёмки
 - `dotnet build` — 0 ошибок, 0 предупреждений.
 - `dotnet test` — 71 тест, все зелёные (ядро: файловая система, операции,

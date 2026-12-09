@@ -81,6 +81,7 @@ public partial class MainWindow : Window
         _vm.OpenPermissionsDialog = ShowPermissionsDialog;
         _vm.OpenChecksumDialog = ShowChecksumDialog;
         _vm.OpenPluginsDialog = ShowPluginsDialog;
+        _vm.ToggleCommandBar = ToggleCommandBar;
 
         // Плагины из каталога plugins/ рядом с исполняемым файлом (этап 16)
         try
@@ -769,6 +770,67 @@ public partial class MainWindow : Window
     {
         // Tab уже обработан KeyBinding; здесь можно расширить при необходимости
     }
+
+    // ============================ Командная строка (CMD-01) ============================
+
+    /// <summary>Показать/скрыть командную строку под панелями (F11).</summary>
+    private void ToggleCommandBar()
+    {
+        CommandBar.IsVisible = !CommandBar.IsVisible;
+        if (CommandBar.IsVisible) CmdInput.Focus();
+    }
+
+    /// <summary>Enter — выполнить; стрелки вверх/вниз — история команд.</summary>
+    private void OnCmdInputKeyDown(object? sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Enter:
+                RunCommandLine();
+                e.Handled = true;
+                break;
+            case Key.Up:
+                MoveCmdHistory(-1);
+                e.Handled = true;
+                break;
+            case Key.Down:
+                MoveCmdHistory(1);
+                e.Handled = true;
+                break;
+        }
+    }
+
+    /// <summary>Выполняет команду активной панели и показывает вывод под строкой ввода.</summary>
+    private void RunCommandLine()
+    {
+        var line = CmdInput.Text?.Trim();
+        if (string.IsNullOrEmpty(line)) return;
+
+        var result = _vm.ExecuteCommand(line);
+
+        var output = new System.Text.StringBuilder();
+        output.AppendLine($"> {line}");
+        foreach (var text in result.Output) output.AppendLine(text);
+        if (result.ExitCode != 0) output.AppendLine($"[код возврата: {result.ExitCode}]");
+        CmdOutput.Text = output.ToString();
+
+        CmdInput.SelectAll();
+        CmdInput.Focus();
+    }
+
+    /// <summary>Перемещение по истории команд (delta −1 — назад, +1 — вперёд).</summary>
+    private void MoveCmdHistory(int delta)
+    {
+        var history = _vm.Shell.History;
+        if (history.Count == 0) return;
+        _cmdHistoryIndex = _cmdHistoryIndex < 0
+            ? (delta < 0 ? history.Count - 1 : 0)
+            : Math.Clamp(_cmdHistoryIndex + delta, 0, history.Count - 1);
+        CmdInput.Text = history[_cmdHistoryIndex];
+        CmdInput.CaretIndex = CmdInput.Text.Length;
+    }
+
+    private int _cmdHistoryIndex = -1;
 
     /// <summary>Ввод пути в textbox и переход по Enter.</summary>
     private void OnPathKeyDown(object? sender, KeyEventArgs e)

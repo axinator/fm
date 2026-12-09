@@ -255,6 +255,12 @@ public sealed class MainViewModel
     /// <summary>Открыть диалог прав выделенного элемента; устанавливается окном.</summary>
     public Action? OpenPermissionsDialog { get; set; }
 
+    /// <summary>Переключить командную строку под панелями (F11, CMD-01); устанавливается окном.</summary>
+    public Action? ToggleCommandBar { get; set; }
+
+    /// <summary>Оболочка командной строки (CMD-01): история команд и выполнение.</summary>
+    public CommandShell Shell { get; } = new();
+
     // ============================ Команды ============================
 
     /// <summary>Перейти в родительский каталог (Backspace).</summary>
@@ -533,6 +539,25 @@ public sealed class MainViewModel
 
     /// <summary>Права выделенного элемента (аналог chmod, этап 14).</summary>
     public ICommand PermissionsCommand => new RelayCommand(() => OpenPermissionsDialog?.Invoke());
+
+    /// <summary>Показать/скрыть командную строку под панелями (F11, CMD-01).</summary>
+    public ICommand ToggleCommandBarCommand => new RelayCommand(() => ToggleCommandBar?.Invoke());
+
+    /// <summary>
+    /// Выполняет строку командной строки (CMD-01) для активной панели:
+    /// cd меняет каталог панели, внешние команды выполняются в его текущем каталоге.
+    /// </summary>
+    public CommandResult ExecuteCommand(string line)
+    {
+        var model = Active.Model;
+        var result = Shell.Execute(line, model.CurrentPath, model.FileSystem);
+        if (result.DirectoryChanged)
+        {
+            model.NavigateTo(result.NewDirectory!);
+            UpdateAll();
+        }
+        return result;
+    }
 
     /// <summary>
     /// Подключает панель к удалённой файловой системе (FTP/FTPS/SFTP).
