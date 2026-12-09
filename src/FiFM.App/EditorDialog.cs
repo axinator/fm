@@ -29,6 +29,7 @@ public sealed class EditorDialog : Window
     private readonly DispatcherTimer _timer;
     private Encoding _encoding;
     private bool _hasBom;
+    private EolKind _eol; // VIEW-03: переводы строк исходного файла
     private readonly bool _binary;
     private bool _reloading; // защита от «грязнения» при программной перезагрузке
 
@@ -57,6 +58,7 @@ public sealed class EditorDialog : Window
         _encoding = preview.Encoding;
         _hasBom = preview.HasBom;
         _binary = preview.IsBinary;
+        _eol = EolDetector.Detect(preview.Text); // VIEW-03
 
         // EDIT-03: файл с атрибутом «только чтение» открываем без возможности записи
         var fileAttributes = _fs.GetFileInfo(_path);
@@ -84,7 +86,7 @@ public sealed class EditorDialog : Window
                 ? "Бинарный файл — только чтение"
                 : readOnlyAttr
                     ? "Файл «только чтение» — снимите атрибут, чтобы редактировать"
-                    : $"Кодировка: {_encoding.WebName}{(_hasBom ? " (BOM)" : "")}",
+                    : $"Кодировка: {_encoding.WebName}{(_hasBom ? " (BOM)" : "")}, EOL: {EolDetector.Describe(_eol)}",
             VerticalAlignment = VerticalAlignment.Center,
             Foreground = Brushes.Gray,
         };
@@ -171,6 +173,7 @@ public sealed class EditorDialog : Window
             _box.Text = preview.Text;
             _encoding = preview.Encoding;
             _hasBom = preview.HasBom;
+            _eol = EolDetector.Detect(preview.Text); // VIEW-03: EOL перечитанного файла
             var info = _fs.GetFileInfo(_path);
             _session?.MarkSaved(info?.Size ?? 0, info?.Modified ?? DateTime.MinValue, DateTime.Now);
             _status.Text = $"Файл изменён извне — перезагружен {DateTime.Now:HH:mm:ss}";
@@ -213,7 +216,8 @@ public sealed class EditorDialog : Window
             WriteGuard.EnsureWritable(_fs.GetFileInfo(_path));
 
             var text = _box.Text ?? string.Empty;
-            var body = _encoding.GetBytes(text);
+            // VIEW-03: запись с исходными переводами строк файла
+            var body = _encoding.GetBytes(EolDetector.Convert(text, _eol));
             byte[] bytes;
             if (_hasBom)
             {
