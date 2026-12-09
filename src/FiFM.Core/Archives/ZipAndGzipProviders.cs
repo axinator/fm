@@ -8,6 +8,13 @@ namespace FiFM.Core.Archives;
 /// </summary>
 public sealed class ZipArchiveProvider : IArchiveProvider
 {
+    /// <summary>
+    /// Лимиты защиты от zip-bomb при извлечении (ARC-07).
+    /// По умолчанию — <see cref="ArchiveLimits.Max"/>; для доверенных
+    /// сценариев можно задать <see cref="ArchiveLimits.Unlimited"/>.
+    /// </summary>
+    public ArchiveLimits Limits { get; set; } = ArchiveLimits.Max;
+
     /// <inheritdoc/>
     public string Format => ArchivePath.ZipScheme;
 
@@ -63,6 +70,12 @@ public sealed class ZipArchiveProvider : IArchiveProvider
         {
             if (!MatchesEntry(entry.FullName, entryName)) continue;
 
+            // ARC-07: защита от zip-slip — запись не должна выходить из целевого каталога
+            if (!ArchiveSafety.IsSafeEntryName(entry.FullName) ||
+                !ArchiveSafety.IsUnderDestination(destinationDir, entry.FullName))
+                throw new InvalidDataException(
+                    $"Небезопасная запись архива (защита от zip-slip): «{entry.FullName}».");
+
             if (entry.FullName.EndsWith('/'))
             {
                 // Извлечение каталога — создаём структуру каталогов
@@ -70,6 +83,11 @@ public sealed class ZipArchiveProvider : IArchiveProvider
                     System.IO.Path.Combine(destinationDir, entry.FullName));
                 continue;
             }
+
+            // ARC-07: защита от zip-bomb — проверяем размеры до распаковки
+            if (ArchiveSafety.CheckBomb(entry.Length, entry.CompressedLength, Limits) is string bombReason)
+                throw new InvalidDataException(
+                    $"Запись «{entry.FullName}» заблокирована (защита от zip-bomb): {bombReason}");
 
             var target = System.IO.Path.Combine(destinationDir, entry.FullName);
             if (System.IO.File.Exists(target) && !overwrite) continue;
