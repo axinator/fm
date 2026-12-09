@@ -25,7 +25,9 @@ public sealed class SharpCompressArchiveProvider : IArchiveProvider
 
     /// <inheritdoc/>
     public bool CanOpen(string archiveFile) =>
-        System.IO.Path.GetExtension(archiveFile).Equals(_extension, StringComparison.OrdinalIgnoreCase);
+        // Сравнение по окончанию имени файла: поддерживает и «.7z»/«.rar», и
+        // составные расширения вроде «.tar.bz2»/« .tar.xz»
+        System.IO.Path.GetFileName(archiveFile).EndsWith(_extension, StringComparison.OrdinalIgnoreCase);
 
     /// <inheritdoc/>
     public IReadOnlyList<ArchiveEntry> List(string archiveFile)

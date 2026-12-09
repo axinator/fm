@@ -95,7 +95,7 @@ fm/
 │   │   ├── FileSync.cs           план и выполнение синхронизации (F10)
 │   │   ├── FileDiff.cs           построчный diff (LCS, Ctrl+Shift+D)
 │   │   ├── TabSetModel.cs        вкладки панелей (пути/фильтры на вкладку)
-│   │   ├── Archives/             архивы как папки: zip/gz/tar/zst/7z/rar, создание (ARC-01…03), защита zip-slip/bomb (ARC-07)
+│   │   ├── Archives/             архивы как папки: zip/gz/tar/zst/7z/rar/bz2/xz, создание (ARC-01…03), защита zip-slip/bomb (ARC-07)
 │   │   ├── Remote/               удалённые ФС: IFsProvider, FTP/FTPS/SFTP
 │   │   ├── Security/             хранилище секретов: InMemory/AES-GCM/DPAPI (SEC-01); ключи хостов known_hosts (SEC-02)
 │   │   ├── CommandShell.cs       командная строка под панелями: cd/pwd/dir/echo, внешние команды (CMD-01)
@@ -124,7 +124,7 @@ fm/
 │       ├── ThemeHelper.cs        применение светлой/тёмной/системной темы
 │       └── UiHelpers.cs         диалоги ввода, просмотра и свойств
 └── tests/
-    └── FiFM.Core.Tests/       — 633 юнит-тестов (xUnit)
+    └── FiFM.Core.Tests/       — 640 юнит-тестов (xUnit)
 ```
 
 ## Сборка и запуск
@@ -140,7 +140,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 
 ## Тестирование
 
-Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 633 тестов):
+Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 640 тестов):
 
 | Область | Тесты |
 |---|---|
@@ -150,7 +150,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 | Сортировка и форматирование | EntrySorterTests, FileEntryTests |
 | Буфер обмена | InternalClipboardTests |
 | Поиск файлов | AdvancedSearchTests (маски/regex, содержимое, дубликаты, кодировки) |
-| Архивы | ArchiveTests, ArchiveSafetyTests, ArchiveCreatorTests, ArchiveFormatTests (zip/gz/tar/zst/7z/rar, защита zip-slip/bomb, создание и модификация) |
+| Архивы | ArchiveTests, ArchiveSafetyTests, ArchiveCreatorTests, ArchiveFormatTests, Bz2XzArchiveTests (zip/gz/tar/zst/7z/rar/bz2/xz, защита zip-slip/bomb, создание и модификация) |
 | Дерево и hotlist | DirectoryTreeTests, HotlistTests |
 | Синхронизация и diff | SyncTests (компаратор/план/исполнение), FileDiffTests (LCS) |
 | Вкладки панелей | TabSetModelTests (независимость, переключение, сериализация) |

@@ -79,7 +79,7 @@ fm.sln
 
 - ARC-07 — Защита от zip-slip/zip-bomb ✔ (ArchiveSafety: имена записей, лимиты ArchiveLimits, ZipArchiveProvider; 552 теста)
 - ARC-01/ARC-02 — Создание и модификация архивов ✔ (ArchiveCreator: CreateZip/AddToZip/RemoveFromZip; Ctrl+P «Упаковать в ZIP», удаление записей из ZIP-панели по F8; 565 тестов)
-- ARC-03 — Форматы 7z/RAR/zst ✔ частично (SharpCompress: чтение 7z/rar; BCL ZstandardStream: .zst; схема ArchivePath.Arc; bz2/xz — нет поддержки в BCL/SharpCompress; 579 тестов)
+- ARC-03 — Форматы 7z/RAR/zst ✔ (SharpCompress: чтение 7z/rar; BCL ZstandardStream: .zst; SharpCompress BZip2Stream/XZStream: .bz2/.xz (однофайловое распаковывание); .tar.bz2/.tar.xz через SharpCompress; схема ArchivePath.Arc; 22 теста)
 
 ### Этап 21 — Командная строка и автоматизация (docs/PLAN-18-27.md)
 

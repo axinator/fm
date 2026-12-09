@@ -19,7 +19,7 @@ public sealed class ArchiveService
         _providers = providers.ToList();
     }
 
-    /// <summary>Поставщики форматов по умолчанию (ARC-03: + zst, 7z, rar).</summary>
+    /// <summary>Поставщики форматов по умолчанию (ARC-03: + zst, 7z, rar, bz2, xz).</summary>
     public static IReadOnlyList<IArchiveProvider> DefaultProviders() =>
         [
             new ZipArchiveProvider(),
@@ -28,6 +28,11 @@ public sealed class ArchiveService
             new ZstandardArchiveProvider(),
             new SharpCompressArchiveProvider("7z", ".7z"),
             new SharpCompressArchiveProvider("rar", ".rar"),
+            // Составные расширения — до однофайловых поставщиков (первое совпадение побеждает)
+            new SharpCompressArchiveProvider("tar.bz2", ".tar.bz2"),
+            new SharpCompressArchiveProvider("tar.xz", ".tar.xz"),
+            new BZip2ArchiveProvider(),
+            new XzArchiveProvider(),
         ];
 
     /// <summary>Проверяет, поддерживается ли архив (любым из поставщиков).</summary>
