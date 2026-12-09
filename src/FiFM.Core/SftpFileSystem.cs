@@ -19,8 +19,34 @@ public sealed class SftpFileSystem : IFileSystem, IDisposable
 
         _client = new SftpClient(connection.Host, connection.EffectivePort, connection.User, connection.Password);
 
-        // Принимаем любой ключ хоста (иначе неизвестный сервер блокирует подключение)
-        _client.HostKeyReceived += (_, e) => e.CanTrust = true;
+        // SEC-02: проверка подлинности сервера по отпечатку ключа хоста.
+        // Если хранилище задано — сверяем отпечаток (TOFU по политике хранилища);
+        // иначе принимаем ключ как прежде (обратная совместимость).
+        _client.HostKeyReceived += (_, e) =>
+        {
+            if (connection.HostKeys is null)
+            {
+                e.CanTrust = true;
+                return;
+            }
+
+            var fingerprint = FiFM.Core.Security.HostKeyFingerprint.FromKeyBytes(e.HostKey);
+            var status = connection.HostKeys.VerifyOrTrust(connection.Host, connection.EffectivePort, fingerprint);
+            switch (status)
+            {
+                case FiFM.Core.Security.HostKeyStatus.Match:
+                    e.CanTrust = true;
+                    break;
+                case FiFM.Core.Security.HostKeyStatus.Mismatch:
+                    // Ключ изменился — возможна MITM-атака: прерываем подключение
+                    throw new FiFM.Core.Security.HostKeyNotTrustedException(
+                        connection.Host, connection.EffectivePort, fingerprint);
+                default:
+                    // Неизвестный ключ без TOFU — просим подтверждения у пользователя
+                    throw new FiFM.Core.Security.HostKeyNotTrustedException(
+                        connection.Host, connection.EffectivePort, fingerprint);
+            }
+        };
 
         _client.Connect();
 

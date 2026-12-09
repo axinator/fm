@@ -40,6 +40,12 @@ public sealed record FsConnection
     /// <summary>Начальный удалённый путь.</summary>
     public string RemotePath { get; init; } = "/";
 
+    /// <summary>
+    /// Хранилище известных ключей хостов (SEC-02): при SFTP-подключении отпечаток
+    /// ключа сервера сверяется с ним; null — проверка отключена (старое поведение).
+    /// </summary>
+    public FiFM.Core.Security.HostKeyStore? HostKeys { get; init; }
+
     /// <summary>Эффективный порт: указанный либо стандартный для протокола.</summary>
     public int EffectivePort => Port > 0 ? Port : DefaultPortFor(Protocol);
 

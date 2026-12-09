@@ -45,6 +45,14 @@ public sealed class MainViewModel
     /// </summary>
     public FiFM.Core.Security.ISecretStore Secrets { get; }
 
+    /// <summary>
+    /// Хранилище известных ключей хостов (SEC-02): отпечатки SFTP-серверов,
+    /// которым пользователь доверил. Файл рядом с конфигурацией.
+    /// </summary>
+    public FiFM.Core.Security.HostKeyStore HostKeys { get; }
+        = new(new RealFileSystem(),
+            System.IO.Path.Combine(FiFM.Core.JsonConfigStore.ConfigDirectory, "hostkeys.json"));
+
     /// <summary>Набор вкладок панелей (каждая вкладка — своя пара путей).</summary>
     public TabSetModel TabSet { get; private set; } = null!;
 
@@ -455,6 +463,10 @@ public sealed class MainViewModel
     /// <exception cref="Exception">Ошибка соединения — пробрасывается для отображения в диалоге.</exception>
     public void ConnectRemote(FiFM.Core.Remote.FsConnection connection, bool toLeft, bool savePassword = false)
     {
+        // SEC-02: подставляем хранилище ключей хостов, если диалог его не задал
+        if (connection.HostKeys is null)
+            connection = connection with { HostKeys = HostKeys };
+
         var remoteFs = _fsFactory.Connect(connection);
 
         // Параметры отображения текущей панели переносим на новую

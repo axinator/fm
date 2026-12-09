@@ -947,6 +947,33 @@ public partial class MainWindow : Window
         {
             _vm.ConnectRemote(connection, dialog.ToLeftPanel, dialog.SavePassword);
         }
+        catch (FiFM.Core.Security.HostKeyNotTrustedException hostKeyEx)
+        {
+            // SEC-02: ключ сервера неизвестен или не совпал — спрашиваем пользователя
+            var trust = await UiHelpers.Confirm("Подлинность сервера",
+                $"Ключ хоста {hostKeyEx.Host}:{hostKeyEx.Port} не подтверждён.\n\n"
+                + $"Отпечаток: {hostKeyEx.Fingerprint}\n\n"
+                + (_vm.HostKeys.Entries.Any(k => k.Host == hostKeyEx.Host && k.Port == hostKeyEx.Port)
+                    ? "ВНИМАНИЕ: ключ отличается от сохранённого — возможна попытка перехвата (MITM).\n\n"
+                    : string.Empty)
+                + "Доверить ключу и подключиться?");
+            if (!trust)
+            {
+                _vm.Active.StatusText = "Подключение отменено: ключ хоста не подтверждён.";
+                return;
+            }
+
+            _vm.HostKeys.Trust(hostKeyEx.Host, hostKeyEx.Port, hostKeyEx.Fingerprint);
+            try
+            {
+                _vm.ConnectRemote(connection, dialog.ToLeftPanel, dialog.SavePassword);
+            }
+            catch (Exception ex)
+            {
+                _vm.Active.StatusText = "Ошибка подключения: " + ex.Message;
+                return;
+            }
+        }
         catch (Exception ex)
         {
             _vm.Active.StatusText = "Ошибка подключения: " + ex.Message;
