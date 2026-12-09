@@ -50,6 +50,10 @@ public sealed class ArchiveService
     public IReadOnlyList<ArchiveEntry> List(string archiveFile) =>
         Require(archiveFile).List(archiveFile);
 
+    /// <summary>Проверяет, может ли какой-либо провайдер открыть файл как архив
+    /// (SRCH-01: разбор архивных путей при поиске).</summary>
+    public bool CanOpen(string archiveFile) => Find(archiveFile) is not null;
+
     /// <summary>Читает файл из архива как текст (UTF-8).</summary>
     public string ReadEntryText(string archiveFile, string entryName)
     {

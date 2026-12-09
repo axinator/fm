@@ -68,6 +68,7 @@ public sealed class AdvancedSearchService
     private const int PrefixBytes = 64 * 1024;
 
     private readonly IFileSystem _fs;
+    private readonly FiFM.Core.Archives.ArchiveService _archives;
 
     /// <summary>Регистрирует провайдер кодировок Windows (cp1251 и др.),
     /// чтобы поиск по содержимому мог читать legacy-файлы. Вызывается один раз.</summary>
@@ -83,7 +84,15 @@ public sealed class AdvancedSearchService
         }
     }
 
-    public AdvancedSearchService(IFileSystem fs) => _fs = fs;
+    public AdvancedSearchService(IFileSystem fs) : this(fs, null) { }
+
+    /// <summary>Создаёт сервис поиска; <paramref name="archives"> — сервис архивов
+    /// для поиска внутри архивов (SRCH-01); null — создаётся свой.</summary>
+    public AdvancedSearchService(IFileSystem fs, FiFM.Core.Archives.ArchiveService? archives)
+    {
+        _fs = fs;
+        _archives = archives ?? new FiFM.Core.Archives.ArchiveService();
+    }
 
     /// <summary>Выполняет поиск в выбранном режиме.</summary>
     /// <exception cref="ArgumentException">Некорректное регулярное выражение маски.</exception>
@@ -243,7 +252,12 @@ public sealed class AdvancedSearchService
 
             try
             {
-                foreach (var e in _fs.ListDirectory(dir, new DirectoryListOptions(ShowHidden: true)))
+                // SRCH-01: архивные пути обходятся через ArchiveService, обычные — через ФС
+                var items = FiFM.Core.Archives.ArchivePath.IsArchive(dir)
+                    ? ListArchiveDirectory(dir, errors)
+                    : _fs.ListDirectory(dir, new DirectoryListOptions(ShowHidden: true));
+
+                foreach (var e in items)
                 {
                     if (!options.ShowHidden && e.IsHidden) continue;
                     if (!e.IsDirectory && e.Size < options.MinSize) continue;
@@ -257,6 +271,64 @@ public sealed class AdvancedSearchService
                 // Недоступный каталог — пропускаем и продолжаем поиск
                 errors.Add($"{dir}: {ex.Message}");
             }
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// SRCH-01: выписывает записи архива как элементы панели: вложенные пути
+    /// сворачиваются в каталоги верхнего уровня (как <c>PanelModel.ListArchive</c>),
+    /// рекурсия идёт по этим каталогам. Ошибки чтения архива попадают
+    /// в <paramref name="errors"/>.
+    /// </summary>
+    private List<FileEntry> ListArchiveDirectory(string archiveDir, List<string> errors)
+    {
+        var result = new List<FileEntry>();
+        FiFM.Core.Archives.ArchivePath.TrySplit(
+            archiveDir, _archives.CanOpen, out var archiveFile, out var inner);
+        try
+        {
+            foreach (var item in _archives.List(archiveFile))
+            {
+                // Нормализуем разделители и отсекаем внутренний каталог
+                var name = item.Name.Replace('\\', '/').TrimStart('/');
+                if (inner.Length > 0)
+                {
+                    if (!name.StartsWith(inner + "/", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    name = name[(inner.Length + 1)..];
+                }
+                if (name.Length == 0) continue; // сам каталог
+
+                var slash = name.IndexOf('/');
+                if (slash >= 0)
+                {
+                    // Вложенный путь — показываем каталог верхнего уровня
+                    var topName = name[..(slash + 1)].TrimEnd('/');
+                    if (!result.Any(e => e.IsDirectory && e.Name == topName))
+                        result.Add(new FileEntry
+                        {
+                            FullPath = archiveDir + "/" + topName,
+                            Name = topName,
+                            IsDirectory = true,
+                            Modified = item.Modified.LocalDateTime,
+                        });
+                    continue;
+                }
+
+                result.Add(new FileEntry
+                {
+                    FullPath = archiveDir + "/" + name,
+                    Name = name,
+                    IsDirectory = item.IsDirectory,
+                    Size = item.Size,
+                    Modified = item.Modified.LocalDateTime,
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            errors.Add($"{archiveDir}: {ex.Message}");
         }
         return result;
     }
@@ -278,7 +350,7 @@ public sealed class AdvancedSearchService
     /// при её недоступности — UTF-8 с replacement-символами).</summary>
     private string DecodeFile(string path, Encoding? encoding)
     {
-        var bytes = _fs.ReadAllBytes(path);
+        var bytes = ReadAllBytesAware(path);
         if (encoding is not null) return encoding.GetString(bytes);
         try
         {
@@ -301,7 +373,7 @@ public sealed class AdvancedSearchService
     /// <summary>Читает начало файла (до <see cref="PrefixBytes"/> включительно).</summary>
     private byte[] ReadPrefix(string path)
     {
-        var bytes = _fs.ReadAllBytes(path);
+        var bytes = ReadAllBytesAware(path);
         return bytes.Length <= PrefixBytes ? bytes : bytes.AsSpan(0, PrefixBytes).ToArray();
     }
 
@@ -310,11 +382,26 @@ public sealed class AdvancedSearchService
     {
         try
         {
-            return _fs.ReadAllBytes(a).AsSpan().SequenceEqual(_fs.ReadAllBytes(b));
+            return ReadAllBytesAware(a).AsSpan().SequenceEqual(ReadAllBytesAware(b));
         }
         catch (Exception)
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// SRCH-01: читает файл с учётом архивных путей: «zip:C:\a.zip/inner.txt»
+    /// — запись внутри архива, остальные пути — через файловую систему.
+    /// </summary>
+    private byte[] ReadAllBytesAware(string path)
+    {
+        if (FiFM.Core.Archives.ArchivePath.IsArchive(path))
+        {
+            FiFM.Core.Archives.ArchivePath.TrySplit(
+                path, _archives.CanOpen, out var archiveFile, out var entryName);
+            return _archives.ReadEntryBytes(archiveFile, entryName);
+        }
+        return _fs.ReadAllBytes(path);
     }
 }

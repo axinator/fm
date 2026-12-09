@@ -25,7 +25,9 @@ public sealed class SearchDialog : Window
     {
         _vm = vm;
         _ops = ops;
-        _search = new AdvancedSearchService(vm.FileSystem);
+        // SRCH-01: поиск в файловой системе активной панели —
+        // работает и для удалённых (FTP/SFTP), и для архивных панелей
+        _search = new AdvancedSearchService(vm.Active.FileSystem);
 
         Title = "Поиск файлов (Alt+F7)";
         Width = 760;
@@ -263,6 +265,12 @@ public sealed class SearchDialog : Window
                 {
                     _status.Text = "Каталог недоступен.";
                 }
+            }
+            else if (hit.FullPath.Contains(":/", StringComparison.Ordinal) ||
+                     FiFM.Core.Archives.ArchivePath.IsArchive(hit.FullPath))
+            {
+                // Элемент внутри архива — внешнее приложение его не откроет
+                _status.Text = "Файл внутри архива: извлеките его (F3 — просмотр).";
             }
             else
             {

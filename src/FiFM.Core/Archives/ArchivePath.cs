@@ -40,6 +40,49 @@ public static class ArchivePath
         if (!IsArchive(path)) return null;
         return path[(path.IndexOf(':') + 1)..];
     }
+
+    /// <summary>
+    /// SRCH-01: разбивает путь на файл архива и внутренний путь внутри него.
+    /// «zip:C:\a.zip/inner/dir» → архив «C:\a.zip», внутренний «inner/dir».
+    /// Файл архива — самый длинный префикс, распознаваемый как архив
+    /// (проверка <paramref name="isArchiveFile"/>); для «zip:C:\a.zip»
+    /// внутренний путь пуст. Разделителями считаются '/' и '\\'.
+    /// </summary>
+    /// <param name="path">Архивный путь (схема zip/gz/arc).</param>
+    /// <param name="isArchiveFile>Проверка «файл распознаётся как архив»;
+    /// null — без проверки (весь rest считается файлом архива).</param>
+    /// <param name="archiveFile>Файл архива на диске.</param>
+    /// <param name="innerPath>Путь внутри архива (пуст — корень).</param>
+    /// <returns>true, если путь архивный.</returns>
+    public static bool TrySplit(
+        string path, Func<string, bool>? isArchiveFile,
+        out string archiveFile, out string innerPath)
+    {
+        archiveFile = "";
+        innerPath = "";
+        if (!IsArchive(path)) return false;
+
+        var rest = path[(path.IndexOf(':') + 1)..];
+
+        // Кандидаты справа налево: самый длинный префикс, оканчивающийся
+        // на разделитель-границу и распознаваемый как архив, — файл архива.
+        for (var i = rest.Length - 1; i > 0; i--)
+        {
+            if (rest[i] != '/' && rest[i] != '\\') continue;
+            var prefix = rest[..i];
+            if (prefix.Length == 0) continue;
+            if (isArchiveFile?.Invoke(prefix) ?? true)
+            {
+                archiveFile = prefix;
+                innerPath = rest[(i + 1)..];
+                return true;
+            }
+        }
+
+        // Разделителей нет (или ни один префикс не архив) — весь rest это файл архива
+        archiveFile = rest;
+        return true;
+    }
 }
 
 /// <summary>Запись архива: файл или каталог внутри архива.</summary>

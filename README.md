@@ -124,7 +124,7 @@ fm/
 │       ├── ThemeHelper.cs        применение светлой/тёмной/системной темы
 │       └── UiHelpers.cs         диалоги ввода, просмотра и свойств
 └── tests/
-    └── FiFM.Core.Tests/       — 674 юнит-тестов (xUnit)
+    └── FiFM.Core.Tests/       — 683 юнит-тестов (xUnit)
 ```
 
 ## Сборка и запуск
@@ -140,7 +140,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 
 ## Тестирование
 
-Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 674 тестов):
+Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 683 тестов):
 
 | Область | Тесты |
 |---|---|
@@ -149,7 +149,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 | Операции | FileOperationsTests (копирование/перемещение/удаление, коллизии, прогресс) |
 | Сортировка и форматирование | EntrySorterTests, FileEntryTests |
 | Буфер обмена | InternalClipboardTests |
-| Поиск файлов | AdvancedSearchTests (маски/regex, содержимое, дубликаты, кодировки) |
+| Поиск файлов | AdvancedSearchTests (маски/regex, содержимое, дубликаты, кодировки), ArchiveSearchTests (поиск в архивах — SRCH-01) |
 | Архивы | ArchiveTests, ArchiveSafetyTests, ArchiveCreatorTests, ArchiveFormatTests, Bz2XzArchiveTests (zip/gz/tar/zst/7z/rar/bz2/xz, защита zip-slip/bomb, создание и модификация) |
 | Дерево и hotlist | DirectoryTreeTests, HotlistTests |
 | Синхронизация и diff | SyncTests (компаратор/план/исполнение), FileDiffTests (LCS) |
