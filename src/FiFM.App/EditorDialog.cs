@@ -58,12 +58,16 @@ public sealed class EditorDialog : Window
         _hasBom = preview.HasBom;
         _binary = preview.IsBinary;
 
+        // EDIT-03: файл с атрибутом «только чтение» открываем без возможности записи
+        var fileAttributes = _fs.GetFileInfo(_path);
+        var readOnlyAttr = !_binary && fileAttributes?.IsReadOnly == true;
+
         _box = new TextBox
         {
             Text = preview.Text,
             AcceptsReturn = true,
             FontFamily = MonoFont,
-            IsReadOnly = _binary,
+            IsReadOnly = _binary || readOnlyAttr,
         };
         ScrollViewer.SetHorizontalScrollBarVisibility(_box, ScrollBarVisibility.Auto);
         ScrollViewer.SetVerticalScrollBarVisibility(_box, ScrollBarVisibility.Auto);
@@ -78,7 +82,9 @@ public sealed class EditorDialog : Window
         {
             Text = _binary
                 ? "Бинарный файл — только чтение"
-                : $"Кодировка: {_encoding.WebName}{(_hasBom ? " (BOM)" : "")}",
+                : readOnlyAttr
+                    ? "Файл «только чтение» — снимите атрибут, чтобы редактировать"
+                    : $"Кодировка: {_encoding.WebName}{(_hasBom ? " (BOM)" : "")}",
             VerticalAlignment = VerticalAlignment.Center,
             Foreground = Brushes.Gray,
         };
@@ -106,8 +112,9 @@ public sealed class EditorDialog : Window
         root.Children.Add(_box);
         Content = root;
 
-        // EDIT-02: сессия автосохранения и таймер опроса (500 мс)
-        _session = _binary ? null : CreateSession();
+        // EDIT-02: сессия автосохранения и таймер опроса (500 мс);
+        // EDIT-03: для «только чтение» сессия не создаётся (автосохранение невозможно)
+        _session = _binary || readOnlyAttr ? null : CreateSession();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _timer.Tick += (_, _) => OnTimerTick();
         if (_session is not null)
@@ -202,6 +209,9 @@ public sealed class EditorDialog : Window
 
         try
         {
+            // EDIT-03: повторная проверка права записи (атрибут мог появиться после открытия)
+            WriteGuard.EnsureWritable(_fs.GetFileInfo(_path));
+
             var text = _box.Text ?? string.Empty;
             var body = _encoding.GetBytes(text);
             byte[] bytes;
