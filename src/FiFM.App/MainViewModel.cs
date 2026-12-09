@@ -258,6 +258,9 @@ public sealed class MainViewModel
     /// <summary>Переключить командную строку под панелями (F11, CMD-01); устанавливается окном.</summary>
     public Action? ToggleCommandBar { get; set; }
 
+    /// <summary>Открыть палитру пользовательских команд (F12, CMD-03); устанавливается окном.</summary>
+    public Action? OpenCommandPaletteDialog { get; set; }
+
     /// <summary>Оболочка командной строки (CMD-01): история команд и выполнение.</summary>
     public CommandShell Shell { get; } = new();
 
@@ -542,6 +545,20 @@ public sealed class MainViewModel
 
     /// <summary>Показать/скрыть командную строку под панелями (F11, CMD-01).</summary>
     public ICommand ToggleCommandBarCommand => new RelayCommand(() => ToggleCommandBar?.Invoke());
+
+    /// <summary>Открыть палитру пользовательских команд (F12, CMD-03).</summary>
+    public ICommand OpenCommandPaletteCommand => new RelayCommand(() => OpenCommandPaletteDialog?.Invoke());
+
+    /// <summary>
+    /// Контекст активной панели для плейсхолдеров команд (CMD-06):
+    /// текущий каталог и полный путь выбранного файла (null, если не выбрано).
+    /// </summary>
+    public (string Directory, string? SelectedFile) CommandContext()
+    {
+        var model = Active.Model;
+        var selected = model.Entries.FirstOrDefault(e => model.SelectedPaths.Contains(e.FullPath));
+        return (model.CurrentPath, selected?.FullPath);
+    }
 
     /// <summary>
     /// Выполняет строку командной строки (CMD-01) для активной панели:

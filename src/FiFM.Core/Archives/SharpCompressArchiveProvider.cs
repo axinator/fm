@@ -36,7 +36,7 @@ public sealed class SharpCompressArchiveProvider : IArchiveProvider
         {
             if (entry is not IEntry info || info.IsDirectory) continue;
             result.Add(new ArchiveEntry(
-                info.Key.Replace('\\', '/'),
+                (info.Key ?? string.Empty).Replace('\\', '/'),
                 false,
                 info.Size,
                 info.CompressedSize,
@@ -67,7 +67,7 @@ public sealed class SharpCompressArchiveProvider : IArchiveProvider
         foreach (var item in archive.Entries)
         {
             if (item is not IEntry info) continue;
-            var name = info.Key.Replace('\\', '/');
+            var name = (info.Key ?? string.Empty).Replace('\\', '/');
             if (!Matches(name, entryName)) continue;
 
             // ARC-07: защита от zip-slip
@@ -117,7 +117,7 @@ public sealed class SharpCompressArchiveProvider : IArchiveProvider
         foreach (var entry in archive.Entries)
         {
             if (entry is not IEntry info) continue;
-            var name = info.Key.Replace('\\', '/').Trim('/');
+            var name = (info.Key ?? string.Empty).Replace('\\', '/').Trim('/');
             if (name.Equals(target, StringComparison.OrdinalIgnoreCase))
                 return entry;
         }

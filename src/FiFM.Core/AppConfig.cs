@@ -102,6 +102,9 @@ public sealed class AppConfig
 
     /// <summary>Сохранённые подключения к удалённым ФС (пароль не сохраняется).</summary>
     public List<RemoteFsConfig> RemoteConnections { get; set; } = [];
+
+    /// <summary>Пользовательские команды палитры (CMD-03): имя + шаблон с плейсхолдерами.</summary>
+    public List<UserCommandEntry> UserCommands { get; set; } = [];
     /// <summary>Глубокая копия конфигурации (для редактирования в диалоге).</summary>
     public AppConfig Clone() => new()
     {

@@ -57,7 +57,7 @@ public sealed class CommandShell
             "pwd" => new CommandResult { Output = [workingDir] },
             "echo" => new CommandResult { Output = [string.Join(' ', tokens.Skip(1))] },
             "dir" or "ls" => Dir(fs, workingDir),
-            _ => External(trimmed, workingDir),
+            _ => ExecuteExternal(trimmed, workingDir),
         };
     }
 
@@ -96,8 +96,12 @@ public sealed class CommandShell
         }
     }
 
-    /// <summary>Запуск внешней команды через оболочку ОС с захватом вывода.</summary>
-    private static CommandResult External(string line, string workingDir)
+    /// <summary>
+    /// Запуск внешней команды через оболочку ОС с захватом вывода.
+    /// Публичный метод — пользовательские команды палитры (CMD-03) выполняются
+    /// как внешние, без разбора встроенных команд.
+    /// </summary>
+    public static CommandResult ExecuteExternal(string line, string workingDir)
     {
         var isWin = OperatingSystem.IsWindows();
         var psi = new ProcessStartInfo

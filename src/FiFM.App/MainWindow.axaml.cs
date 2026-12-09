@@ -82,6 +82,7 @@ public partial class MainWindow : Window
         _vm.OpenChecksumDialog = ShowChecksumDialog;
         _vm.OpenPluginsDialog = ShowPluginsDialog;
         _vm.ToggleCommandBar = ToggleCommandBar;
+        _vm.OpenCommandPaletteDialog = ShowCommandPaletteDialog;
 
         // Плагины из каталога plugins/ рядом с исполняемым файлом (этап 16)
         try
@@ -772,6 +773,13 @@ public partial class MainWindow : Window
     }
 
     // ============================ Командная строка (CMD-01) ============================
+
+    /// <summary>Диалог палитры пользовательских команд (F12, CMD-03).</summary>
+    private async void ShowCommandPaletteDialog()
+    {
+        var dialog = new CommandPaletteDialog(_vm);
+        await dialog.ShowDialog(this);
+    }
 
     /// <summary>Показать/скрыть командную строку под панелями (F11).</summary>
     private void ToggleCommandBar()

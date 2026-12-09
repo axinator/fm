@@ -40,6 +40,7 @@
         <KeyBinding Gesture="Ctrl+R" Command="{Binding RefreshCommand}" />
         <KeyBinding Gesture="F10" Command="{Binding SyncCommand}" />
         <KeyBinding Gesture="F11" Command="{Binding ToggleCommandBarCommand}" />
+        <KeyBinding Gesture="F12" Command="{Binding OpenCommandPaletteCommand}" />
         <KeyBinding Gesture="Ctrl+Shift+D" Command="{Binding DiffCommand}" />
         <KeyBinding Gesture="Ctrl+Shift+N" Command="{Binding NewTabCommand}" />
         <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseTabCommand}" />
@@ -113,6 +114,8 @@
                 <Separator />
                 <MenuItem Header="Столбцы панелей…" Click="OnColumnsDialogClicked" />
                 <MenuItem Header="Подсветка имён…" Click="OnHighlightDialogClicked" />
+                <Separator />
+                <MenuItem Header="Палитра команд… (F12)" Command="{Binding OpenCommandPaletteCommand}" />
             </MenuItem>
         </Menu>
 

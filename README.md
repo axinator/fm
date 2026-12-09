@@ -26,6 +26,8 @@ Norton/Total Commander-клинов. Стек: **.NET 11 + Avalonia UI** (Window
   защита от zip-slip и zip-bomb (ARC-07)
 - Командная строка под панелями (F11): встроенные cd/pwd/dir/echo,
   запуск внешних программ в текущем каталоге панели, история команд
+- Палитра пользовательских команд (F12): свои команды с плейсхолдерами
+  `%p` (каталог), `%f` (файл), `%n` (имя), `%e` (расширение); хранятся в конфиге
 - Массовое переименование (Ctrl+M) с предпросмотром плана по шаблону `{n}`/`{name}`/`{ext}`
 - Быстрый фильтр: начните печатать в списке — маска применится автоматически
 - Перетаскивание (drag&drop) между панелями: Ctrl — копировать, Shift — переместить,
@@ -95,6 +97,7 @@ fm/
 │   │   ├── Remote/               удалённые ФС: IFsProvider, FTP/FTPS/SFTP
 │   │   ├── Security/             хранилище секретов: InMemory/AES-GCM/DPAPI (SEC-01); ключи хостов known_hosts (SEC-02)
 │   │   ├── CommandShell.cs       командная строка под панелями: cd/pwd/dir/echo, внешние команды (CMD-01)
+│   │   ├── UserCommands.cs       пользовательские команды и плейсхолдеры %p/%f/%n/%e (CMD-03/06)
 │   │   ├── FtpFileSystem.cs      адаптер IFileSystem поверх FTP (FluentFTP)
 │   │   ├── SftpFileSystem.cs     адаптер IFileSystem поверх SFTP (SSH.NET)
 │   │   ├── InMemoryFileSystem.cs in-memory ФС (мок-провайдер для тестов)
@@ -106,6 +109,7 @@ fm/
 │   └── FiFM.App/              — GUI (Avalonia)
 │       ├── MainWindow.axaml      окно, панели, горячие клавиши, контекстное меню
 │       ├── MainViewModel.cs     команды и координация панелей
+│       ├── CommandPaletteDialog.cs палитра пользовательских команд (F12, CMD-03)
 │       ├── PanelViewModel.cs    привязки одной панели
 │       ├── SearchDialog.cs      диалог поиска файлов
 │       ├── ViewerDialog.cs      просмотрщик файла (F3): текст/hex/картинка
@@ -116,7 +120,7 @@ fm/
 │       ├── ThemeHelper.cs        применение светлой/тёмной/системной темы
 │       └── UiHelpers.cs         диалоги ввода, просмотра и свойств
 └── tests/
-    └── FiFM.Core.Tests/       — 597 юнит-тестов (xUnit)
+    └── FiFM.Core.Tests/       — 610 юнит-тестов (xUnit)
 ```
 
 ## Сборка и запуск
@@ -132,7 +136,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 
 ## Тестирование
 
-Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 597 тестов):
+Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 610 тестов):
 
 | Область | Тесты |
 |---|---|
@@ -168,6 +172,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 | Подлинность хоста | HostKeyStoreTests (отпечатки SHA256, TOFU, Match/Mismatch/Unknown, сохранение — SEC-02) |
 | Опасные действия | DangerConfirmationsTests (вопросы удаления, отключение подтверждения — SEC-03) |
 | Командная строка | CommandShellTests (cd/pwd/echo/dir, внешние команды, история — CMD-01) |
+| Пользовательские команды | UserCommandsTests (плейсхолдеры %p/%f/%n/%e/%%, хранение в config.json — CMD-03/CMD-06) |
 | Запуск процессов | LauncherServiceTests (через подменный IProcessStarter) |
 
 ## Документация пользователя
