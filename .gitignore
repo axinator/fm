@@ -7,3 +7,5 @@ release/
 *.suo
 .vs/
 .idea/
+TestResults/
+*.trx

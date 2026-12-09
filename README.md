@@ -124,7 +124,7 @@ fm/
 │       ├── ThemeHelper.cs        применение светлой/тёмной/системной темы
 │       └── UiHelpers.cs         диалоги ввода, просмотра и свойств
 └── tests/
-    └── FiFM.Core.Tests/       — 667 юнит-тестов (xUnit)
+    └── FiFM.Core.Tests/       — 674 юнит-тестов (xUnit)
 ```
 
 ## Сборка и запуск
@@ -140,7 +140,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 
 ## Тестирование
 
-Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 667 тестов):
+Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 674 тестов):
 
 | Область | Тесты |
 |---|---|
@@ -158,7 +158,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 | Права файлов | PermissionsTests (разбор/формат rwx и восьмеричных, chmod через IFileSystem, распространение при move/copy) |
 | Контрольные суммы | ChecksumTests (эталонные векторы MD5/SHA1/SHA256, генерация и проверка md5-списков) |
 | Плагины | PluginManagerTests (загрузка plugins/ через AssemblyLoadContext, изоляция ошибок, версии API) |
-| Просмотр и редактирование | FileViewerCoreTests (кодировки, бинарность, hex-дамп, чанки, BOM), EditorSessionTests (автосохранение, внешние изменения — EDIT-02), WriteGuardTests (ограничения записи — EDIT-03), EolDetectorTests (переводы строк — VIEW-03) |
+| Просмотр и редактирование | FileViewerCoreTests (кодировки, бинарность, hex-дамп, чанки, BOM), EditorSessionTests (автосохранение, внешние изменения — EDIT-02), WriteGuardTests (ограничения записи — EDIT-03), EolDetectorTests (переводы строк — VIEW-03), PagedTextSourceTests (постраничное чтение больших файлов — VIEW-07) |
 | Столбцы и подсветка | ColumnLayoutTests, HighlightRuleTests, DropPolicyTests |
 | Массовое переименование | MultiRenamePlannerTests (шаблоны, ошибки, применение) |
 | Диски | DriveServiceTests (поиск диска, циклическое переключение) |

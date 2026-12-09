@@ -24,7 +24,7 @@ public sealed class ViewerDialog : Window
         [".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"];
 
     // Лимиты чтения
-    private const int TextLimit = 1024 * 1024;   // текст: 1 МБ
+    private const int TextLimit = 1024 * 1024;   // текст: стартовый лимит (VIEW-07)
     private const int HexLimit = 256 * 1024;     // hex: 256 КБ
 
     /// <summary>Создаёт просмотрщик файла.</summary>
@@ -47,30 +47,97 @@ public sealed class ViewerDialog : Window
         Content = tabs;
     }
 
+    /// <summary>Поток источника текстовой вкладки (VIEW-07) — закрываем с окном.</summary>
+    private PagedTextSource? _textSource;
+
+    /// <summary>Закрывает источник при закрытии окна.</summary>
+    protected override void OnClosed(EventArgs e)
+    {
+        _textSource?.Dispose();
+        base.OnClosed(e);
+    }
+
     /// <summary>Провайдер ФС источника (панель, из которой открыт просмотрщик).</summary>
     private readonly IFileSystem _fs;
 
-    /// <summary>Вкладка «Текст»: декодированный текст в определённой кодировке.</summary>
-    private static Control BuildTextTab(IFileSystem fs, string path)
+    /// <summary>
+    /// Вкладка «Текст» (VIEW-07): постраничное чтение больших файлов —
+    /// стартовая загрузка до 1 МБ, затем догрузка страниц по кнопке.
+    /// </summary>
+    private Control BuildTextTab(IFileSystem fs, string path)
     {
-        TextPreview preview;
+        PagedTextSource source;
         try
         {
-            preview = ChunkedTextReader.Read(fs, path, TextLimit);
+            source = new PagedTextSource(fs, path);
         }
         catch (Exception ex)
         {
             return Message($"Не удалось прочитать файл: {ex.Message}");
         }
+        _textSource = source;
 
-        var text = preview.Text;
-        if (preview.IsBinary)
-            text = "Файл похож на бинарный — смотрите вкладку «Hex».";
-        if (preview.Truncated)
-            text += "\n\n… файл обрезан (показаны первые байты)";
+        if (source.IsBinary)
+            return Message("Файл похож на бинарный — смотрите вкладку «Hex».");
 
-        return MakeReadOnlyBox(text);
+        var box = MakeReadOnlyBox(string.Empty);
+        var status = new TextBlock
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Foreground = Brushes.Gray,
+        };
+        var more = new Button { Content = "Загрузить ещё", MinWidth = 130 };
+
+        // Стартовая загрузка: до TextLimit байт (или весь файл)
+        LoadChunk(box, source, status, more, initial: true);
+
+        more.Click += (_, _) => LoadChunk(box, source, status, more, initial: false);
+
+        var bottom = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+        DockPanel.SetDock(more, Dock.Right);
+        bottom.Children.Add(more);
+        bottom.Children.Add(status);
+
+        var root = new DockPanel { Margin = new Thickness(8) };
+        DockPanel.SetDock(bottom, Dock.Bottom);
+        root.Children.Add(bottom);
+        root.Children.Add(box);
+        return root;
     }
+
+    /// <summary>
+    /// Догружает страницы источника в текстовое поле: при старте — до
+    /// TextLimit байт, по кнопке — следующую порцию до конца файла.
+    /// </summary>
+    private static void LoadChunk(TextBox box, PagedTextSource source, TextBlock status, Button more, bool initial)
+    {
+        var target = initial
+            ? Math.Min(TextLimit, source.FileSize)
+            : source.FileSize; // по кнопке — остаток файла
+        var sb = new StringBuilder();
+        while (source.HasMore && source.ReadBytes < target)
+            sb.Append(source.ReadNextPage());
+
+        if (sb.Length > 0)
+            box.Text = box.Text + sb.ToString();
+        else if (source.ReadBytes == 0 && source.FileSize > 0)
+            box.Text = "Файл пуст или не читается.";
+
+        // Статус и доступность кнопки
+        status.Text = source.HasMore
+            ? $"Загружено {FormatSize(source.ReadBytes)} из {FormatSize(source.FileSize)}"
+            : $"Файл показан полностью ({FormatSize(source.FileSize)})";
+        more.IsVisible = source.HasMore;
+        more.IsEnabled = source.HasMore;
+    }
+
+    /// <summary>Читаемый размер в байтах: «КБ»/«МБ».</summary>
+    private static string FormatSize(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} Б",
+        < 1024 * 1024 => $"{bytes / 1024.0:0.#} КБ",
+        _ => $"{bytes / (1024.0 * 1024.0):0.#} МБ",
+    };
 
     /// <summary>Вкладка «Hex»: шестнадцатеричный дамп первых байтов.</summary>
     private static Control BuildHexTab(IFileSystem fs, string path)
