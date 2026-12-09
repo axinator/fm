@@ -45,6 +45,7 @@
         <KeyBinding Gesture="Ctrl+Tab" Command="{Binding NextTabCommand}" />
         <KeyBinding Gesture="Ctrl+Shift+Tab" Command="{Binding PreviousTabCommand}" />
         <KeyBinding Gesture="Ctrl+F8" Command="{Binding ConnectCommand}" />
+        <KeyBinding Gesture="Ctrl+P" Command="{Binding PackCommand}" />
         <KeyBinding Gesture="F9" Command="{Binding SettingsCommand}" />
         <KeyBinding Gesture="Alt+F4" Command="{Binding ExitCommand}" />
     </Window.KeyBindings>
@@ -63,6 +64,7 @@
             <MenuItem Header="Копировать... (F5)" Command="{Binding CopyCommand}" />
             <MenuItem Header="Переместить... (F6)" Command="{Binding MoveCommand}" />
             <MenuItem Header="Массовое переименование (Ctrl+M)" Command="{Binding MultiRenameCommand}" />
+            <MenuItem Header="Упаковать в ZIP… (Ctrl+P)" Command="{Binding PackCommand}" />
             <MenuItem Header="Добавить в hotlist" Command="{Binding AddToHotlistCommand}" />
             <Separator />
             <MenuItem Header="Новая папка (F7)" Command="{Binding NewFolderCommand}" />

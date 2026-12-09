@@ -78,6 +78,7 @@ fm.sln
 ### Этап 20 — Архивы 2.0 (docs/PLAN-18-27.md)
 
 - ARC-07 — Защита от zip-slip/zip-bomb ✔ (ArchiveSafety: имена записей, лимиты ArchiveLimits, ZipArchiveProvider; 552 теста)
+- ARC-01/ARC-02 — Создание и модификация архивов ✔ (ArchiveCreator: CreateZip/AddToZip/RemoveFromZip; Ctrl+P «Упаковать в ZIP», удаление записей из ZIP-панели по F8; 565 тестов)
 ## 6. Итог приёмки
 - `dotnet build` — 0 ошибок, 0 предупреждений.
 - `dotnet test` — 71 тест, все зелёные (ядро: файловая система, операции,

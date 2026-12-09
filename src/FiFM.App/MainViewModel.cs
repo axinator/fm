@@ -316,7 +316,13 @@ public sealed class MainViewModel
     {
         var items = Active.Model.Entries.Where(e => Active.Model.SelectedPaths.Contains(e.FullPath)).ToList();
         if (items.Count == 0) return;
-        if (InArchive) { Active.StatusText = "Удаление внутри архива недоступно"; return; }
+
+        // ARC-02: внутри ZIP-архива удаление означает удаление записи из архива
+        if (InArchive)
+        {
+            await DeleteFromArchiveAsync(items);
+            return;
+        }
 
         // Корзина доступна только для локальных ФС (не POSIX-панели FTP/SFTP)
         bool toTrash = Config.UseRecycleBin && !Active.FileSystem.SupportsPosixPaths;
@@ -330,6 +336,80 @@ public sealed class MainViewModel
         }
         var result = Active.Operations.Delete(items, toTrash);
         ReportResult(result);
+        UpdateAll();
+    });
+
+    /// <summary>
+    /// ARC-02: удаляет выбранные записи из ZIP-архива, открытого как панель
+    /// (архивные пути имеют вид «zip:путь/запись» — имя записи отрезается).
+    /// Для форматов без поддержки модификации сообщает о недоступности.
+    /// </summary>
+    private async Task DeleteFromArchiveAsync(List<FileEntry> items)
+    {
+        var archivePath = Active.Model.CurrentPath;
+        var archiveFile = FiFM.Core.Archives.ArchivePath.GetArchiveFile(archivePath)!;
+        if (!string.Equals(_archives.GetFormat(archiveFile), FiFM.Core.Archives.ArchivePath.ZipScheme,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            Active.StatusText = "Удаление записей поддерживается только для ZIP-архивов";
+            return;
+        }
+
+        var question = items.Count == 1
+            ? $"Удалить запись «{items[0].Name}» из архива?"
+            : $"Удалить записей из архива: {items.Count}?";
+        if (!await UiHelpers.Confirm("Удаление из архива", question)) return;
+
+        try
+        {
+            var names = items
+                .Select(e => e.FullPath[(archivePath.Length + 1)..])
+                .ToList();
+            var removed = FiFM.Core.Archives.ArchiveCreator.RemoveFromZip(archiveFile, names);
+            Active.StatusText = $"Удалено записей из архива: {removed}";
+        }
+        catch (Exception ex)
+        {
+            Active.StatusText = "Ошибка удаления из архива: " + ex.Message;
+        }
+        UpdateAll();
+    }
+
+    /// <summary>Упаковать выделенное в ZIP-архив (Ctrl+P, ARC-01/ARC-02).</summary>
+    public ICommand PackCommand => new RelayCommand(async () =>
+    {
+        var items = Active.Model.Entries
+            .Where(e => Active.Model.SelectedPaths.Contains(e.FullPath) && !e.IsParent)
+            .Select(e => e.FullPath).ToList();
+        if (items.Count == 0) { Active.StatusText = "Упаковка: ничего не выделено"; return; }
+        if (InArchive) { Active.StatusText = "Упаковка внутри архива недоступна"; return; }
+
+        var name = await UiHelpers.AskText("Упаковка в ZIP", "Имя архива:", "archive.zip");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        if (!name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) name += ".zip";
+        var target = System.IO.Path.Combine(Active.CurrentPath, name);
+
+        try
+        {
+            int count;
+            if (System.IO.File.Exists(target))
+            {
+                // ARC-02: существующий архив — предложение добавить в него
+                var add = await UiHelpers.Confirm("Архив уже существует",
+                    $"«{name}» уже существует.\nДобавить выделенное в этот архив?");
+                if (!add) return;
+                count = FiFM.Core.Archives.ArchiveCreator.AddToZip(target, items);
+            }
+            else
+            {
+                count = FiFM.Core.Archives.ArchiveCreator.CreateZip(target, items);
+            }
+            Active.StatusText = $"Упаковано записей: {count} → {System.IO.Path.GetFileName(target)}";
+        }
+        catch (Exception ex)
+        {
+            Active.StatusText = "Ошибка упаковки: " + ex.Message;
+        }
         UpdateAll();
     });
 
