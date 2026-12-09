@@ -73,13 +73,43 @@ public class LauncherServiceTests
         Assert.Equal("/tmp", starter.LastCall!.Value.WorkingDir);
     }
 
-    /// <summary>OpenTerminal на Windows запускает cmd.</summary>
+    /// <summary>OpenTerminal на Windows предпочитает Windows Terminal (CMD-02).</summary>
     [Fact]
-    public void OpenTerminal_Windows_UsesCmd()
+    public void OpenTerminal_Windows_PrefersWindowsTerminal()
     {
         if (!OperatingSystem.IsWindows()) return;
         var starter = new FakeProcessStarter();
-        new LauncherService(starter).OpenTerminal("C:\\");
+        new LauncherService(starter).OpenTerminal("C:\\work");
+        Assert.Equal("wt", starter.LastCall!.Value.FileName);
+        Assert.Contains("C:\\work", starter.LastCall!.Value.Arguments);
+        Assert.Equal(1, starter.StartCount);
+    }
+
+    /// <summary>Если Windows Terminal недоступен — откат на cmd (CMD-02).</summary>
+    [Fact]
+    public void OpenTerminal_Windows_FallsBackToCmd_WhenWtMissing()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var starter = new FailingFirstProcessStarter();
+        new LauncherService(starter).OpenTerminal("C:\\work");
         Assert.Equal("cmd", starter.LastCall!.Value.FileName);
+    }
+}
+
+/// <summary>
+/// Стартер, который «не находит» первый запуск (имитация отсутствия
+/// Windows Terminal) и успешен для последующих — для проверки отката на cmd.
+/// </summary>
+public sealed class FailingFirstProcessStarter : IProcessStarter
+{
+    /// <summary>Последний выполненный вызов запуска.</summary>
+    public (string FileName, string? Arguments, string WorkingDir)? LastCall { get; private set; }
+
+    /// <inheritdoc />
+    public void Start(string fileName, string? arguments, string workingDirectory)
+    {
+        if (fileName == "wt")
+            throw new InvalidOperationException("wt не установлен");
+        LastCall = (fileName, arguments, workingDirectory);
     }
 }

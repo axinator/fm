@@ -50,11 +50,26 @@ public sealed class LauncherService
             _starter.Start("open", fullPath, Path.GetDirectoryName(fullPath)!);
     }
 
-    /// <summary>Открыть терминал в указанном каталоге.</summary>
+    /// <summary>
+    /// Открыть терминал (субшелл, CMD-02) в указанном каталоге:
+    /// в Windows сначала пробуется Windows Terminal, при его отсутствии — cmd.
+    /// </summary>
     public void OpenTerminal(string directory)
     {
         if (OperatingSystem.IsWindows())
+        {
+            // Windows Terminal — современный терминал по умолчанию (CMD-02)
+            try
+            {
+                _starter.Start("wt", $"-d \"{directory}\"", directory);
+                return;
+            }
+            catch (Exception)
+            {
+                // wt не установлен — запускаем классический cmd
+            }
             _starter.Start("cmd", null, directory);
+        }
         else
             // Пробуем несколько популярных терминалов по порядку
             foreach (var term in new[] { "x-terminal-emulator", "gnome-terminal", "konsole", "xterm" })

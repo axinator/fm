@@ -488,7 +488,7 @@ public sealed class MainViewModel
         return (choice.Value.Rule, resolution.RenameMap, resolution.Items);
     }
 
-    /// <summary>Открыть терминал в активном каталоге.</summary>
+    /// <summary>Открыть субшелл (системный терминал) в активном каталоге (Ctrl+O, CMD-02).</summary>
     public ICommand TerminalCommand => new RelayCommand(() => _launcher.OpenTerminal(Active.CurrentPath));
 
     /// <summary>Просмотр файла (F3): внутренний просмотрщик с вкладками.</summary>

@@ -41,6 +41,7 @@
         <KeyBinding Gesture="F10" Command="{Binding SyncCommand}" />
         <KeyBinding Gesture="F11" Command="{Binding ToggleCommandBarCommand}" />
         <KeyBinding Gesture="F12" Command="{Binding OpenCommandPaletteCommand}" />
+        <KeyBinding Gesture="Ctrl+O" Command="{Binding TerminalCommand}" />
         <KeyBinding Gesture="Ctrl+Shift+D" Command="{Binding DiffCommand}" />
         <KeyBinding Gesture="Ctrl+Shift+N" Command="{Binding NewTabCommand}" />
         <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseTabCommand}" />
@@ -132,7 +133,7 @@
             <Button Content="Удалить" ToolTip.Tip="F8" Command="{Binding DeleteCommand}" />
             <Button Content="Поиск" ToolTip.Tip="Alt+F7" Command="{Binding SearchCommand}" />
             <Separator />
-            <Button Content="Терминал" Command="{Binding TerminalCommand}" />
+            <Button Content="Терминал" ToolTip.Tip="Субшелл в текущем каталоге (Ctrl+O)" Command="{Binding TerminalCommand}" />
             <Button Content="Обновить" ToolTip.Tip="Ctrl+R" Command="{Binding RefreshCommand}" />
             <Button Content="Настройки" ToolTip.Tip="F9" Command="{Binding SettingsCommand}" />
         </StackPanel>
