@@ -322,9 +322,9 @@ public sealed class MainViewModel
         bool toTrash = Config.UseRecycleBin && !Active.FileSystem.SupportsPosixPaths;
         if (Config.ConfirmDelete)
         {
-            var question = toTrash
-                ? $"Переместить {items.Count} элемент(ов) в корзину?"
-                : $"Удалить {items.Count} элемент(ов) безвозвратно?";
+            // SEC-03: каталоги в выделении — отдельное предупреждение о содержимом
+            var question = DangerConfirmations.DeleteQuestion(
+                items.Count, toTrash, items.Any(e => e.IsDirectory));
             var confirm = await UiHelpers.Confirm("Подтверждение удаления", question);
             if (!confirm) return;
         }

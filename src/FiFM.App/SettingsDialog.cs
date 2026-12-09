@@ -126,13 +126,28 @@ public sealed class SettingsDialog : Window
         };
 
         var ok = new Button { Content = "ОК", IsDefault = true };
-        ok.Click += (_, _) => Apply();
+        ok.Click += async (_, _) => await ApplyAsync();
         var cancel = new Button { Content = "Отмена", IsCancel = true };
         cancel.Click += (_, _) => Close();
 
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);
         return buttons;
+    }
+
+    /// <summary>Применяет настройки с предупреждением при отключении подтверждения удаления (SEC-03).</summary>
+    private async Task ApplyAsync()
+    {
+        // SEC-03: отключение подтверждения удаления — только с явным предупреждением о риске
+        if (_confirmDelete.IsChecked == false && _vm.Config.ConfirmDelete)
+        {
+            var agreed = await UiHelpers.Confirm("Отключение подтверждения удаления",
+                DangerConfirmations.DisableDeleteConfirmWarning());
+            if (!agreed)
+                _confirmDelete.IsChecked = true; // отказ — откатываем, остальные настройки применяем
+        }
+
+        Apply();
     }
 
     /// <summary>Применяет настройки к панелям и сохраняет конфигурацию.</summary>

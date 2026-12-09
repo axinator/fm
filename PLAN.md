@@ -73,6 +73,7 @@ fm.sln
 - OPS-03 — Диалог конфликтов ✔ (ConflictPolicy: уникальные имена, Overwrite/Skip/Rename + «применить ко всем»; ConflictDialog в F5/F6; 487 тестов)
 - SEC-01 — Хранилище секретов ✔ (ISecretStore: InMemory/AES-GCM/DPAPI в Windows; «Сохранить пароль» в ConnectDialog; 505 тестов)
 - SEC-02 — Проверка подлинности сервера ✔ (HostKeyStore: отпечатки ключей хостов, TOFU, диалог доверия для SFTP; 521 тест)
+- SEC-03 — Подтверждения опасных действий ✔ (DangerConfirmations: удаление каталогов/корзина, предупреждение при отключении ConfirmDelete; 526 тестов)
 ## 6. Итог приёмки
 - `dotnet build` — 0 ошибок, 0 предупреждений.
 - `dotnet test` — 71 тест, все зелёные (ядро: файловая система, операции,
