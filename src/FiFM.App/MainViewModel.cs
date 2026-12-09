@@ -322,9 +322,12 @@ public sealed class MainViewModel
     {
         var items = GetSelectedItems();
         if (items.Count == 0) return;
-        var overwrite = await UiHelpers.ConfirmOverwrite(Inactive.CurrentPath);
+        var (rule, renameMap, filtered) = await ResolveConflictsAsync(items);
+        if (rule is null) return; // пользователь отменил
+        if (filtered.Count == 0) { Active.StatusText = "Все элементы пропущены"; return; }
+        var overwrite = rule == ConflictRule.Overwrite;
         // Поддержка разных ФС панелей (локальная ↔ удалённая)
-        var result = CopyOrMovePanelItems(false, items, Active, Inactive, overwrite, ReportProgress);
+        var result = CopyOrMovePanelItems(false, filtered, Active, Inactive, overwrite, ReportProgress, renameMap);
         ReportResult(result);
         UpdateAll();
     });
@@ -334,11 +337,51 @@ public sealed class MainViewModel
     {
         var items = GetSelectedItems();
         if (items.Count == 0) return;
-        var overwrite = await UiHelpers.ConfirmOverwrite(Inactive.CurrentPath);
-        var result = CopyOrMovePanelItems(true, items, Active, Inactive, overwrite, ReportProgress);
+        var (rule, renameMap, filtered) = await ResolveConflictsAsync(items);
+        if (rule is null) return; // пользователь отменил
+        if (filtered.Count == 0) { Active.StatusText = "Все элементы пропущены"; return; }
+        var overwrite = rule == ConflictRule.Overwrite;
+        var result = CopyOrMovePanelItems(true, filtered, Active, Inactive, overwrite, ReportProgress, renameMap);
         ReportResult(result);
         UpdateAll();
     });
+
+    /// <summary>
+    /// Запоминает правило разрешения конфликтов (OPS-03) и выбор
+    /// «применить ко всем» до конца сеанса.
+    /// </summary>
+    private ConflictRule? _conflictRule;
+    private bool _applyConflictsToAll;
+
+    /// <summary>
+    /// Разрешение конфликтов имён (OPS-03): при наличии конфликтов показывает
+    /// диалог (или применяет запомненное правило); возвращает правило,
+    /// карту переименований и отфильтрованный список элементов.
+    /// </summary>
+    private async Task<(ConflictRule? Rule, IReadOnlyDictionary<string, string>? RenameMap, IReadOnlyList<FileEntry> Items)>
+        ResolveConflictsAsync(IReadOnlyList<FileEntry> items)
+    {
+        // Запомненное правило («применить ко всем») — без повторного диалога
+        if (_applyConflictsToAll && _conflictRule is { } remembered)
+        {
+            var res = ConflictPolicy.Resolve(items, Inactive.CurrentPath, Inactive.FileSystem, remembered);
+            return (remembered, res.RenameMap, res.Items);
+        }
+
+        var conflicts = ConflictPolicy.ConflictingNames(items, Inactive.CurrentPath, Inactive.FileSystem);
+        if (conflicts.Count == 0)
+            return (ConflictRule.Overwrite, null, items); // конфликтов нет — работаем как обычно
+
+        var choice = await ConflictDialog.Show(conflicts);
+        if (choice is null) return (null, null, items); // отмена
+        if (choice.Value.ApplyToAll)
+        {
+            _conflictRule = choice.Value.Rule;
+            _applyConflictsToAll = true;
+        }
+        var resolution = ConflictPolicy.Resolve(items, Inactive.CurrentPath, Inactive.FileSystem, choice.Value.Rule);
+        return (choice.Value.Rule, resolution.RenameMap, resolution.Items);
+    }
 
     /// <summary>Открыть терминал в активном каталоге.</summary>
     public ICommand TerminalCommand => new RelayCommand(() => _launcher.OpenTerminal(Active.CurrentPath));
@@ -441,21 +484,22 @@ public sealed class MainViewModel
     /// </summary>
     public OperationResult CopyOrMovePanelItems(bool move,
         IReadOnlyList<FileEntry> items, PanelViewModel source, PanelViewModel target,
-        bool overwrite, Action<FileOperationProgress>? progress = null)
+        bool overwrite, Action<FileOperationProgress>? progress = null,
+        IReadOnlyDictionary<string, string>? renameMap = null)
     {
         var sourceFs = source.Model.FileSystem;
         var targetFs = target.Model.FileSystem;
         if (ReferenceEquals(sourceFs, targetFs))
             return move
-                ? _ops.Move(items, target.CurrentPath, overwrite, progress)
-                : _ops.Copy(items, target.CurrentPath, overwrite, progress);
+                ? _ops.Move(items, target.CurrentPath, overwrite, progress, renameMap)
+                : _ops.Copy(items, target.CurrentPath, overwrite, progress, renameMap);
         // Кросс-ФС перенос: sourceFs читает, targetFs пишет.
         // OPS-08: точный прогресс — скорость и ETA по байтам
         var totalBytes = items.Where(i => !i.IsDirectory).Sum(i => i.Size);
         var hasDirectories = items.Any(i => i.IsDirectory);
         _progressTracker.Begin(hasDirectories ? 0 : totalBytes);
         var result = _ops.TransferCross(items, sourceFs, targetFs, target.CurrentPath, overwrite,
-            deleteSource: move, progress, ReportByteProgress);
+            deleteSource: move, progress, ReportByteProgress, renameMap);
         _progressTracker.Reset();
         return result;
     }

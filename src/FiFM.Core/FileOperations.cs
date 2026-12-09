@@ -148,16 +148,18 @@ public sealed class FileOperations
     /// если задано <paramref name="overwrite"/>.
     /// </summary>
     public OperationResult Copy(IReadOnlyList<FileEntry> items, string destDir,
-        bool overwrite, Action<FileOperationProgress>? progress = null)
-        => Transfer(items, destDir, overwrite, move: false, progress);
+        bool overwrite, Action<FileOperationProgress>? progress = null,
+        IReadOnlyDictionary<string, string>? renameMap = null)
+        => Transfer(items, destDir, overwrite, move: false, progress, renameMap);
 
     /// <summary>
     /// Перемещение элементов. Внутри одного тома выполняется как быстрый rename;
     /// между томами — копирование с последующим удалением источника.
     /// </summary>
     public OperationResult Move(IReadOnlyList<FileEntry> items, string destDir,
-        bool overwrite, Action<FileOperationProgress>? progress = null)
-        => Transfer(items, destDir, overwrite, move: true, progress);
+        bool overwrite, Action<FileOperationProgress>? progress = null,
+        IReadOnlyDictionary<string, string>? renameMap = null)
+        => Transfer(items, destDir, overwrite, move: true, progress, renameMap);
 
     /// <summary>
     /// Перенос между разными файловыми системами (локальная ↔ удалённая):
@@ -167,7 +169,8 @@ public sealed class FileOperations
     public OperationResult TransferCross(IReadOnlyList<FileEntry> items, IFileSystem sourceFs,
         IFileSystem destFs, string destDir, bool overwrite, bool deleteSource,
         Action<FileOperationProgress>? progress = null,
-        Action<OperationProgress>? byteProgress = null)
+        Action<OperationProgress>? byteProgress = null,
+        IReadOnlyDictionary<string, string>? renameMap = null)
     {
         if (!destFs.IsDirectory(destDir))
             return OperationResult.Fail(0, [$"Целевой каталог не найден: {destDir}"]);
@@ -178,7 +181,11 @@ public sealed class FileOperations
         {
             var item = items[i];
             progress?.Invoke(new FileOperationProgress(i, items.Count, item.Name));
-            var dest = Combine(destFs, destDir, item.Name);
+            // OPS-03: при правиле «переименовать» имя берётся из карты переименований
+            var destName = renameMap is not null && renameMap.TryGetValue(item.FullPath, out var renamed)
+                ? renamed
+                : item.Name;
+            var dest = Combine(destFs, destDir, destName);
             try
             {
                 if (item.IsDirectory)
@@ -314,7 +321,8 @@ public sealed class FileOperations
 
     /// <summary>Общая реализация копирования/перемещения с прогрессом.</summary>
     private OperationResult Transfer(IReadOnlyList<FileEntry> items, string destDir,
-        bool overwrite, bool move, Action<FileOperationProgress>? progress)
+        bool overwrite, bool move, Action<FileOperationProgress>? progress,
+        IReadOnlyDictionary<string, string>? renameMap = null)
     {
         // У удалённых ФС (FTP/SFTP) пути posix-абсолютные, проверка через саму ФС
         var destOk = _fs.SupportsPosixPaths
@@ -330,7 +338,11 @@ public sealed class FileOperations
         {
             var item = items[i];
             progress?.Invoke(new FileOperationProgress(i, items.Count, item.Name));
-            var dest = Combine(_fs, destDir, item.Name);
+            // OPS-03: при правиле «переименовать» имя берётся из карты переименований
+            var destName = renameMap is not null && renameMap.TryGetValue(item.FullPath, out var renamed)
+                ? renamed
+                : item.Name;
+            var dest = Combine(_fs, destDir, destName);
 
             // Защита от копирования элемента внутрь самого себя
             if (dest.StartsWith(item.FullPath + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
