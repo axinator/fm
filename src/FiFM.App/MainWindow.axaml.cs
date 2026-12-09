@@ -1082,10 +1082,13 @@ public partial class MainWindow : Window
             _vm.CaptureConfig(); // сохраняем изменения hotlist (добавление/удаление)
     }
 
-    /// <summary>Диалог синхронизации каталогов (F10): сравнение панелей и копирование.</summary>
+    /// <summary>Диалог синхронизации каталогов (F10): сравнение панелей и копирование.
+    /// Каждая панель обслуживается своей ФС (SYNC-04: удалённые панели работают).</summary>
     private async void ShowSyncDialog()
     {
-        var dialog = new SyncDialog(_fs, _vm.Left.Model.CurrentPath, _vm.Right.Model.CurrentPath);
+        var dialog = new SyncDialog(
+            _vm.Left.FileSystem, _vm.Right.FileSystem,
+            _vm.Left.Model.CurrentPath, _vm.Right.Model.CurrentPath);
         await dialog.ShowDialog(this);
         // После синхронизации обновляем обе панели
         _vm.RefreshCommand.Execute(null);

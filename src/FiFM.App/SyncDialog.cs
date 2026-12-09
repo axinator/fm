@@ -12,7 +12,11 @@ namespace FiFM.App;
 /// </summary>
 public sealed class SyncDialog : Window
 {
-    private readonly IFileSystem _fs;
+    /// <summary>ФС левого каталога (SYNC-04: может быть удалённой).</summary>
+    private readonly IFileSystem _leftFs;
+
+    /// <summary>ФС правого каталога (SYNC-04: может быть удалённой).</summary>
+    private readonly IFileSystem _rightFs;
     private readonly TextBox _left = new() { PlaceholderText = "Левый каталог" };
     private readonly TextBox _right = new() { PlaceholderText = "Правый каталог" };
     private readonly ComboBox _direction = new();
@@ -23,10 +27,14 @@ public sealed class SyncDialog : Window
 
     private readonly List<SyncDiffItem> _items = [];
 
-    /// <summary>Создаёт диалог синхронизации над указанной файловой системой.</summary>
-    public SyncDialog(IFileSystem fs, string leftPath, string rightPath)
+    /// <summary>Создаёт диалог синхронизации: каждая панель обслуживается
+    /// своей файловой системой (SYNC-04: локальная ↔ удалённая).</summary>
+    public SyncDialog(
+        IFileSystem leftFs, IFileSystem rightFs,
+        string leftPath, string rightPath)
     {
-        _fs = fs;
+        _leftFs = leftFs;
+        _rightFs = rightFs;
         Title = "Синхронизация каталогов";
         SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -87,7 +95,20 @@ public sealed class SyncDialog : Window
     {
         var left = (_left.Text ?? string.Empty).Trim();
         var right = (_right.Text ?? string.Empty).Trim();
-        if (!Directory.Exists(left) || !Directory.Exists(right))
+
+        // Архивная панель (SYNC-04): синхронизация с архивом не поддерживается
+        if (FiFM.Core.Archives.ArchivePath.IsArchive(left) ||
+            FiFM.Core.Archives.ArchivePath.IsArchive(right))
+        {
+            _status.Text = "Синхронизация с архивной панелью не поддерживается — " +
+                           "откройте архив на диске и синхронизируйте каталоги";
+            _items.Clear();
+            _list.Items.Clear();
+            _syncButton.IsEnabled = false;
+            return;
+        }
+
+        if (!_leftFs.IsDirectory(left) || !_rightFs.IsDirectory(right))
         {
             _status.Text = "Оба каталога должны существовать";
             _items.Clear();
@@ -98,7 +119,7 @@ public sealed class SyncDialog : Window
 
         var options = new SyncCompareOptions(CompareContent: _compareContent.IsChecked == true);
         _items.Clear();
-        _items.AddRange(new DirectoryComparator(_fs).Compare(left, right, options));
+        _items.AddRange(new DirectoryComparator(_leftFs, _rightFs).Compare(left, right, options));
 
         _list.Items.Clear();
         foreach (var item in _items)
@@ -167,7 +188,7 @@ public sealed class SyncDialog : Window
         var ok = await UiHelpers.ConfirmRelativeTo(this, "Синхронизация", message);
         if (!ok) return;
 
-        var result = new FileSyncExecutor(_fs).Execute(
+        var result = new FileSyncExecutor(_leftFs, _rightFs).Execute(
             (_left.Text ?? string.Empty).Trim(), (_right.Text ?? string.Empty).Trim(), plan);
         _status.Text = result.Succeeded
             ? $"Готово: выполнено {result.ProcessedCount} действий"

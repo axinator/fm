@@ -56,9 +56,25 @@ public readonly record struct SyncCompareOptions(
 /// </summary>
 public sealed class DirectoryComparator
 {
-    private readonly IFileSystem _fs;
+    /// <summary>ФС левого каталога (SYNC-04: может отличаться от правой).</summary>
+    private readonly IFileSystem _leftFs;
 
-    public DirectoryComparator(IFileSystem fs) => _fs = fs;
+    /// <summary>ФС правого каталога (SYNC-04: может отличаться от левой).</summary>
+    private readonly IFileSystem _rightFs;
+
+    /// <summary>Создаёт компаратор для двух каталогов одной ФС.</summary>
+    public DirectoryComparator(IFileSystem fs) : this(fs, fs) { }
+
+    /// <summary>
+    /// Создает компаратор для двух каталогов на разных ФС (SYNC-04):
+    /// левый/правый каталог обслуживаются своими файловыми системами
+    /// (локальная ↔ удалённая, удалённая ↔ удалённая).
+    /// </summary>
+    public DirectoryComparator(IFileSystem leftFs, IFileSystem rightFs)
+    {
+        _leftFs = leftFs;
+        _rightFs = rightFs;
+    }
 
     /// <summary>
     /// Сравнивает каталоги рекурсивно и возвращает все элементы
@@ -74,13 +90,12 @@ public sealed class DirectoryComparator
             .ToList();
     }
 
-    /// <summary>Рекурсивное сравнение содержимого двух каталогов.
-    /// <paramref name="forced"/> — принудительное состояние детей одностороннего
-    /// каталога (иначе дети OnlyRight-каталога ошибочно получали OnlyLeft).</summary>
-    private void CompareDirs(string left, string right, string prefix, SyncCompareOptions opts, List<SyncDiffItem> result, SyncItemState? forced = null)
+    /// <summary>Рекурсивное сравнение содержимого двух каталогов
+    /// (левый каталог — на _leftFs, правый — на _rightFs).</summary>
+    private void CompareDirs(string left, string right, string prefix, SyncCompareOptions opts, List<SyncDiffItem> result)
     {
-        var leftItems = List(left, opts.FilterMask);
-        var rightItems = List(right, opts.FilterMask);
+        var leftItems = List(left, opts.FilterMask, _leftFs);
+        var rightItems = List(right, opts.FilterMask, _rightFs);
 
         // Объединение имён: слева, справа и общие
         var names = leftItems.Keys
@@ -98,7 +113,7 @@ public sealed class DirectoryComparator
                 if (le!.IsDirectory && re!.IsDirectory)
                 {
                     // Каталог есть в обоих — спускаемся рекурсивно
-                    CompareDirs(le.FullPath, re!.FullPath, rel, opts, result, forced);
+                    CompareDirs(le.FullPath, re!.FullPath, rel, opts, result);
                     continue;
                 }
                 if (le!.IsDirectory != re!.IsDirectory)
@@ -113,39 +128,52 @@ public sealed class DirectoryComparator
             }
             else if (hasLeft)
             {
-                AddOneSided(le!, right, name, rel, forced ?? SyncItemState.OnlyLeft, opts, result);
+                AddOneSided(le!, _leftFs, name, rel, SyncItemState.OnlyLeft, opts, result);
             }
             else
             {
-                AddOneSided(re!, left, name, rel, forced ?? SyncItemState.OnlyRight, opts, result);
+                AddOneSided(re!, _rightFs, name, rel, SyncItemState.OnlyRight, opts, result);
             }
         }
     }
 
     /// <summary>
     /// Добавляет элементы, существующие только с одной стороны.
-    /// Каталоги рекурсивно обходятся: сначала добавляется запись самого
-    /// каталога (для зеркала SYNC-01 — рекурсивного удаления; при копировании
-    /// безвредна), затем его дети (пустой каталог — одна запись).
+    /// Каталоги рекурсивно обходятся на своей ФС: сначала добавляется запись
+    /// самого каталога (для зеркала SYNC-01 — рекурсивного удаления; при
+    /// копировании безвредна), затем его дети (пустой каталог — одна запись).
+    /// Состояние детей наследуется от родителя (иначе дети OnlyRight-каталога
+    /// ошибочно получали бы OnlyLeft).
     /// </summary>
     private void AddOneSided(
-        FileEntry existing, string oppositeRoot, string name, string rel,
+        FileEntry existing, IFileSystem existingFs, string name, string rel,
         SyncItemState state, SyncCompareOptions opts, List<SyncDiffItem> result)
     {
         if (existing.IsDirectory)
         {
             // Запись самого каталога — приёмник сможет удалить его целиком (зеркало)
             result.Add(MakeItem(rel, existing, null, state));
-
-            var children = List(existing.FullPath, opts.FilterMask);
-            if (children.Count == 0) return;
-
-            // Рекурсия: отсутствующая сторона даёт пустой список, все дети
-            // наследуют состояние родителя (forced)
-            CompareDirs(existing.FullPath, Path.Combine(oppositeRoot, name), rel, opts, result, state);
+            WalkOneSided(existing.FullPath, existingFs, rel, state, opts, result);
             return;
         }
         result.Add(MakeItem(rel, existing, null, state));
+    }
+
+    /// <summary>
+    /// Рекурсивно обходит односторонний каталог на его ФС: каждый элемент
+    /// получает состояние <paramref name="state"/> (вторая сторона пуста).
+    /// </summary>
+    private void WalkOneSided(
+        string dir, IFileSystem fs, string prefix,
+        SyncItemState state, SyncCompareOptions opts, List<SyncDiffItem> result)
+    {
+        foreach (var (name, e) in List(dir, opts.FilterMask, fs))
+        {
+            var rel = prefix.Length == 0 ? name : prefix + "/" + name;
+            result.Add(MakeItem(rel, e, null, state));
+            if (e.IsDirectory)
+                WalkOneSided(e.FullPath, fs, rel, state, opts, result);
+        }
     }
 
     /// <summary>Состояние пары файлов: идентичны или отличаются.</summary>
@@ -159,13 +187,13 @@ public sealed class DirectoryComparator
         return SyncItemState.Identical;
     }
 
-    /// <summary>Сравнение содержимого файлов побайтово.</summary>
+    /// <summary>Сравнение содержимого файлов побайтово (каждая сторона — своей ФС).</summary>
     private bool ContentsEqual(string leftPath, string rightPath)
     {
         try
         {
-            var a = _fs.ReadAllBytes(leftPath);
-            var b = _fs.ReadAllBytes(rightPath);
+            var a = _leftFs.ReadAllBytes(leftPath);
+            var b = _rightFs.ReadAllBytes(rightPath);
             return a.AsSpan().SequenceEqual(b);
         }
         catch (Exception)
@@ -189,12 +217,12 @@ public sealed class DirectoryComparator
         };
 
     /// <summary>Список элементов каталога по имени (скрытые учитываются).</summary>
-    private Dictionary<string, FileEntry> List(string dir, string? mask)
+    private Dictionary<string, FileEntry> List(string dir, string? mask, IFileSystem fs)
     {
         var result = new Dictionary<string, FileEntry>(StringComparer.OrdinalIgnoreCase);
         // Отсутствующая сторона (рекурсия по «односторонним» каталогам) — пустой список
-        if (!_fs.Exists(dir) || !_fs.IsDirectory(dir)) return result;
-        foreach (var e in _fs.ListDirectory(dir, new DirectoryListOptions(ShowHidden: true)))
+        if (!fs.Exists(dir) || !fs.IsDirectory(dir)) return result;
+        foreach (var e in fs.ListDirectory(dir, new DirectoryListOptions(ShowHidden: true)))
         {
             if (e.IsParent) continue;
             if (mask is not null && !System.IO.Enumeration.FileSystemName

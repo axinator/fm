@@ -124,7 +124,7 @@ fm/
 │       ├── ThemeHelper.cs        применение светлой/тёмной/системной темы
 │       └── UiHelpers.cs         диалоги ввода, просмотра и свойств
 └── tests/
-    └── FiFM.Core.Tests/       — 691 юнит-тестов (xUnit)
+    └── FiFM.Core.Tests/       — 697 юнит-тестов (xUnit)
 ```
 
 ## Сборка и запуск
@@ -140,7 +140,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 
 ## Тестирование
 
-Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 691 тестов):
+Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 697 тестов):
 
 | Область | Тесты |
 |---|---|
@@ -152,7 +152,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 | Поиск файлов | AdvancedSearchTests (маски/regex, содержимое, дубликаты, кодировки), ArchiveSearchTests (поиск в архивах — SRCH-01) |
 | Архивы | ArchiveTests, ArchiveSafetyTests, ArchiveCreatorTests, ArchiveFormatTests, Bz2XzArchiveTests (zip/gz/tar/zst/7z/rar/bz2/xz, защита zip-slip/bomb, создание и модификация) |
 | Дерево и hotlist | DirectoryTreeTests, HotlistTests |
-| Синхронизация и diff | SyncTests (компаратор/план/исполнение, зеркало — SYNC-01), FileDiffTests (LCS) |
+| Синхронизация и diff | SyncTests (компаратор/план/исполнение, зеркало — SYNC-01), SyncTwoFsTests (синхронизация удалённых панелей — SYNC-04), FileDiffTests (LCS) |
 | Вкладки панелей | TabSetModelTests (независимость, переключение, сериализация) |
 | Удалённые ФС | FsProviderTests, InMemoryFileSystemTests, RemotePanelTests (смена ФС панели, кросс-перенос, конфиг подключений) |
 | Права файлов | PermissionsTests (разбор/формат rwx и восьмеричных, chmod через IFileSystem, распространение при move/copy) |

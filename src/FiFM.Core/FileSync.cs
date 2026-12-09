@@ -110,9 +110,25 @@ public static class FileSyncPlanner
 /// </summary>
 public sealed class FileSyncExecutor
 {
-    private readonly IFileSystem _fs;
+    /// <summary>ФС левого каталога (SYNC-04: может отличаться от правой).</summary>
+    private readonly IFileSystem _leftFs;
 
-    public FileSyncExecutor(IFileSystem fs) => _fs = fs;
+    /// <summary>ФС правого каталога (SYNC-04: может отличаться от левой).</summary>
+    private readonly IFileSystem _rightFs;
+
+    /// <summary>Создаёт исполнитель для двух каталогов одной ФС.</summary>
+    public FileSyncExecutor(IFileSystem fs) : this(fs, fs) { }
+
+    /// <summary>
+    /// Создаёт исполнитель для двух каталогов на разных ФС (SYNC-04):
+    /// чтение — из своей ФС, запись и удаление — в ФС приёмника;
+    /// копирование между ФС потоковое.
+    /// </summary>
+    public FileSyncExecutor(IFileSystem leftFs, IFileSystem rightFs)
+    {
+        _leftFs = leftFs;
+        _rightFs = rightFs;
+    }
 
     /// <summary>
     /// Выполняет план: для каждой записи копирует источник в приёмник
@@ -158,20 +174,34 @@ public sealed class FileSyncExecutor
     /// <summary>Копирует элемент плана из источника в приёмник.</summary>
     private void CopyEntry(SyncPlanEntry entry, string leftDir, string rightDir)
     {
-        var (source, dest) = entry.Action == SyncAction.CopyLeftToRight
-            ? (Path.Combine(leftDir, entry.Item.RelativePath), Path.Combine(rightDir, entry.Item.RelativePath))
-            : (Path.Combine(rightDir, entry.Item.RelativePath), Path.Combine(leftDir, entry.Item.RelativePath));
+        var leftToRight = entry.Action == SyncAction.CopyLeftToRight;
+        var sourceFs = leftToRight ? _leftFs : _rightFs;
+        var destFs = leftToRight ? _rightFs : _leftFs;
+        var source = Path.Combine(leftToRight ? leftDir : rightDir, entry.Item.RelativePath);
+        var dest = Path.Combine(leftToRight ? rightDir : leftDir, entry.Item.RelativePath);
 
         if (entry.Item.IsDirectory)
         {
-            _fs.CreateDirectory(dest);
+            destFs.CreateDirectory(dest);
         }
         else
         {
             // Создаём промежуточные каталоги приёмника
             var destDir = Path.GetDirectoryName(dest);
-            if (!string.IsNullOrEmpty(destDir)) _fs.CreateDirectory(destDir);
-            _fs.CopyFile(source, dest, overwrite: true);
+            if (!string.IsNullOrEmpty(destDir)) destFs.CreateDirectory(destDir);
+
+            if (ReferenceEquals(sourceFs, destFs))
+            {
+                // Одна ФС — обычное копирование
+                sourceFs.CopyFile(source, dest, overwrite: true);
+            }
+            else
+            {
+                // Разные ФС (SYNC-04) — потоковое копирование без буферизации всего файла
+                using var src = sourceFs.OpenRead(source);
+                using var dst = destFs.OpenWrite(dest);
+                src.CopyTo(dst);
+            }
         }
     }
 
@@ -182,14 +212,15 @@ public sealed class FileSyncExecutor
     /// </summary>
     private void DeleteExtra(SyncPlanEntry entry, string leftDir, string rightDir)
     {
+        var destFs = entry.Action == SyncAction.DeleteFromRight ? _rightFs : _leftFs;
         var dest = Path.Combine(
             entry.Action == SyncAction.DeleteFromRight ? rightDir : leftDir,
             entry.Item.RelativePath);
-        if (!_fs.Exists(dest)) return; // уже удалён вместе с родителем
+        if (!destFs.Exists(dest)) return; // уже удалён вместе с родителем
 
         if (entry.Item.IsDirectory)
-            _fs.DeleteDirectory(dest);
+            destFs.DeleteDirectory(dest);
         else
-            _fs.DeleteFile(dest);
+            destFs.DeleteFile(dest);
     }
 }
