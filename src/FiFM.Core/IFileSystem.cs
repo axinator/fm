@@ -24,6 +24,20 @@ public interface IFileSystem
     /// <summary>Список корней (дисков Windows / точек монтирования Linux).</summary>
     IReadOnlyList<string> GetRoots();
 
+    /// <summary>
+    /// Сведения об одном файле/каталоге (EDIT-02: снимок метаданных для
+    /// обнаружения внешних изменений). Null, если путь не существует.
+    /// Реализация по умолчанию — поиск в списке родительского каталога.
+    /// </summary>
+    FileEntry? GetFileInfo(string path)
+    {
+        var dir = Path.GetDirectoryName(path);
+        var name = Path.GetFileName(path);
+        if (string.IsNullOrEmpty(dir) || string.IsNullOrEmpty(name)) return null;
+        return ListDirectory(dir, new DirectoryListOptions(ShowHidden: true))
+            .FirstOrDefault(e => e.Name == name);
+    }
+
     /// <summary>Проверка существования пути.</summary>
     bool Exists(string path);
 

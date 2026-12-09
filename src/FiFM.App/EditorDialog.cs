@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using FiFM.Core;
 
 namespace FiFM.App;
@@ -12,6 +13,8 @@ namespace FiFM.App;
 /// <summary>
 /// Внутренний редактор (аналог TC F4 / mcedit): открывает файл для правки,
 /// Ctrl+S — сохранение. Бинарные файлы открываются только для чтения.
+/// EDIT-02: автосохранение по простою (2 с) и перезагрузка при внешнем
+/// изменении файла (другая программа изменила его на диске).
 /// </summary>
 public sealed class EditorDialog : Window
 {
@@ -22,9 +25,12 @@ public sealed class EditorDialog : Window
     private readonly string _path;
     private readonly TextBox _box;
     private readonly TextBlock _status;
-    private readonly Encoding _encoding;
-    private readonly bool _hasBom;
+    private readonly EditorSession? _session; // null — бинарный файл (только чтение)
+    private readonly DispatcherTimer _timer;
+    private Encoding _encoding;
+    private bool _hasBom;
     private readonly bool _binary;
+    private bool _reloading; // защита от «грязнения» при программной перезагрузке
 
     /// <summary>Создаёт редактор файла.</summary>
     public EditorDialog(IFileSystem fs, string path)
@@ -61,6 +67,12 @@ public sealed class EditorDialog : Window
         };
         ScrollViewer.SetHorizontalScrollBarVisibility(_box, ScrollBarVisibility.Auto);
         ScrollViewer.SetVerticalScrollBarVisibility(_box, ScrollBarVisibility.Auto);
+        _box.TextChanged += (_, _) =>
+        {
+            // Любая правка делает текст «грязным» (EDIT-02)
+            if (!_reloading && _session is not null)
+                _session.MarkDirty(DateTime.Now);
+        };
 
         _status = new TextBlock
         {
@@ -94,7 +106,78 @@ public sealed class EditorDialog : Window
         root.Children.Add(_box);
         Content = root;
 
+        // EDIT-02: сессия автосохранения и таймер опроса (500 мс)
+        _session = _binary ? null : CreateSession();
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _timer.Tick += (_, _) => OnTimerTick();
+        if (_session is not null)
+            _timer.Start();
+        Closed += (_, _) => _timer.Stop();
+
         KeyDown += OnKeyDown;
+    }
+
+    /// <summary>Создаёт сессию по снимку метаданных файла на диске.</summary>
+    private EditorSession CreateSession()
+    {
+        var info = _fs.GetFileInfo(_path);
+        return new EditorSession(
+            _path,
+            info?.Size ?? 0,
+            info?.Modified ?? DateTime.MinValue,
+            autoSaveIntervalMs: 2000);
+    }
+
+    /// <summary>
+    /// Тик таймера (EDIT-02): автосохранение по простою либо перезагрузка
+    /// при внешнем изменении файла (пока текст не «грязный»).
+    /// </summary>
+    private void OnTimerTick()
+    {
+        if (_session is null) return;
+        var now = DateTime.Now;
+
+        // Автосохранение: текст «грязный» и правки затихли на интервал
+        if (_session.ShouldAutoSave(now))
+        {
+            Save(automatic: true);
+            return;
+        }
+
+        // Внешнее изменение: размер/время на диске отличаются от снимка
+        if (!_session.IsDirty)
+        {
+            var info = _fs.GetFileInfo(_path);
+            if (info is null) return; // файл удалён — молча ждём
+            if (_session.IsExternallyModified(info.Size, info.Modified))
+                ReloadFromDisk();
+        }
+    }
+
+    /// <summary>Перезагружает текст с диска (внешнее изменение, EDIT-02).</summary>
+    private void ReloadFromDisk()
+    {
+        _reloading = true;
+        try
+        {
+            var preview = ChunkedTextReader.Read(_fs, _path);
+            _box.Text = preview.Text;
+            _encoding = preview.Encoding;
+            _hasBom = preview.HasBom;
+            var info = _fs.GetFileInfo(_path);
+            _session?.MarkSaved(info?.Size ?? 0, info?.Modified ?? DateTime.MinValue, DateTime.Now);
+            _status.Text = $"Файл изменён извне — перезагружен {DateTime.Now:HH:mm:ss}";
+            _status.Foreground = Brushes.SeaGreen;
+        }
+        catch (Exception ex)
+        {
+            _status.Text = $"Не удалось перечитать файл: {ex.Message}";
+            _status.Foreground = Brushes.Firebrick;
+        }
+        finally
+        {
+            _reloading = false;
+        }
     }
 
     /// <summary>Ctrl+S — сохранить файл.</summary>
@@ -108,7 +191,7 @@ public sealed class EditorDialog : Window
     }
 
     /// <summary>Сохраняет текст с исходной кодировкой и BOM (если он был).</summary>
-    private void Save()
+    private void Save(bool automatic = false)
     {
         if (_binary)
         {
@@ -135,7 +218,12 @@ public sealed class EditorDialog : Window
             }
 
             _fs.WriteAllBytes(_path, bytes);
-            _status.Text = $"Сохранено ({text.Length} символов)";
+            // Обновляем снимок диска: свои изменения не должны считаться внешними
+            var info = _fs.GetFileInfo(_path);
+            _session?.MarkSaved(info?.Size ?? 0, info?.Modified ?? DateTime.MinValue, DateTime.Now);
+            _status.Text = automatic
+                ? $"Автосохранено {DateTime.Now:HH:mm:ss} ({text.Length} символов)"
+                : $"Сохранено ({text.Length} символов)";
             _status.Foreground = Brushes.SeaGreen;
         }
         catch (Exception ex)
