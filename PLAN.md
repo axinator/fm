@@ -87,6 +87,10 @@ fm.sln
 - CMD-03/CMD-06 — Палитра пользовательских команд с плейсхолдерами ✔ (UserCommandEntry в config.json; CommandPaletteDialog по F12: запуск/добавление/изменение/удаление; CommandPlaceholders: %p/%f/%n/%e/%%; 13 тестов, итого 610)
 - CMD-08 — CLI-аргументы и единственный экземпляр ✔ (CliOptions: пути/ключи; SingleInstanceGate: мьютекс + именованный канал; вторичный запуск открывает каталоги в панелях; 14 тестов, итого 624)
 - CMD-02 — Субшелл (Ctrl+O) ✔ (терминал в активном каталоге; Windows Terminal с откатом на cmd; итого 625)
+
+### Этап 22 — Панели (docs/PLAN-18-27.md)
+
+- PNL-10 — Расширенное выделение ✔ (ExtendedSelection: диапазон ApplyRange/Toggle/AnchorIndex/ClampIndex; PanelModel.SelectRange; Shift+клик — диапазон от якоря, Shift+↑/↓ — расширение от якоря, Ctrl+клик — переключение, Space — якорь; 8 тестов, итого 633)
 ## 6. Итог приёмки
 - `dotnet build` — 0 ошибок, 0 предупреждений.
 - `dotnet test` — 71 тест, все зелёные (ядро: файловая система, операции,

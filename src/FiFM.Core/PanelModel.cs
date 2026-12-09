@@ -235,6 +235,10 @@ public sealed class PanelModel
         SelectedPaths.Add(path);
     }
 
+    /// <summary>Диапазонное выделение (PNL-10): Shift+клик / Shift+стрелки.</summary>
+    public void SelectRange(int from, int to)
+        => ExtendedSelection.ApplyRange(SelectedPaths, Entries.Select(e => e.FullPath).ToList(), from, to);
+
     /// <summary>Вычислить суммарный размер выбранных элементов (каталоги — рекурсивно).</summary>
     public long GetSelectionSize()
     {

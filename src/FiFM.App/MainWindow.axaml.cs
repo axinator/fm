@@ -2,6 +2,7 @@ using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Selection;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -40,6 +41,10 @@ public partial class MainWindow : Window
     private FileEntry? _dragCandidate;
     private Point _dragStart;
     private PointerPressedEventArgs? _dragPressedArgs; // для запуска DoDragDropAsync
+
+    // Расширенное выделение (PNL-10): якорь диапазона Shift и флаг зажатого Shift
+    private string? _selectAnchor;
+    private bool _shiftPressed;
 
     /// <summary>Файловая система приложения (для диалога дерева каталогов).</summary>
     private readonly IFileSystem _fs;
@@ -402,11 +407,37 @@ public partial class MainWindow : Window
         // Space — переключить выделение элемента (как в TC, без перехода вниз)
         if (e.Key == Key.Space && (list.SelectedItem as RowModel) is { Entry: { } item } && !item.IsParent)
         {
-            if (panel.Model.SelectedPaths.Contains(item.FullPath))
-                panel.Model.SelectedPaths.Remove(item.FullPath);
-            else
-                panel.Model.SelectedPaths.Add(item.FullPath);
+            ExtendedSelection.Toggle(panel.Model.SelectedPaths, item.FullPath);
+            _selectAnchor = item.FullPath; // якорь для Shift+стрелок (PNL-10)
             SyncSelectionFromUi();
+            e.Handled = true;
+            return;
+        }
+
+        // Shift+стрелки — расширение выделения от якоря (PNL-10)
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && e.Key is Key.Up or Key.Down)
+        {
+            var paths = panel.Model.Entries.Select(en => en.FullPath).ToList();
+            if (paths.Count > 0 && (list.SelectedItem as RowModel)?.Entry is { } cur)
+            {
+                if (_selectAnchor is null) _selectAnchor = cur.FullPath;
+                var anchorIdx = ExtendedSelection.AnchorIndex(paths, _selectAnchor);
+                if (anchorIdx < 0) anchorIdx = ExtendedSelection.AnchorIndex(paths, cur.FullPath);
+                // Граница текущего выделения: для вниз — самый нижний, для вверх — самый верхний
+                var edge = e.Key == Key.Down
+                    ? MaxSelectedIndex(list.Selection, paths.Count)
+                    : MinSelectedIndex(list.Selection, paths.Count);
+                if (edge < 0) edge = anchorIdx;
+                var target = e.Key == Key.Down
+                    ? Math.Min(edge + 1, paths.Count - 1)
+                    : Math.Max(edge - 1, 0);
+                if (anchorIdx >= 0)
+                {
+                    ApplyRangeSelection(list, anchorIdx, target, paths.Count);
+                    SyncSelectionFromUi();
+                    _vm.UpdateAll();
+                }
+            }
             e.Handled = true;
             return;
         }
@@ -469,6 +500,24 @@ public partial class MainWindow : Window
         if (list.SelectedItems is { } sel)
             foreach (var item in sel.OfType<RowModel>())
                 panel.Model.SelectedPaths.Add(item.Entry.FullPath);
+    }
+
+    /// <summary>Самый нижний выбранный индекс списка (-1 если пусто).</summary>
+    private static int MaxSelectedIndex(ISelectionModel selection, int count)
+    {
+        for (var i = count - 1; i >= 0; i--)
+            if (selection.IsSelected(i))
+                return i;
+        return -1;
+    }
+
+    /// <summary>Самый верхний выбранный индекс списка (-1 если пусто).</summary>
+    private static int MinSelectedIndex(ISelectionModel selection, int count)
+    {
+        for (var i = 0; i < count; i++)
+            if (selection.IsSelected(i))
+                return i;
+        return -1;
     }
 
     /// <summary>После навигации синхронизирует поля ввода панелей.</summary>
@@ -604,6 +653,27 @@ public partial class MainWindow : Window
 
         // Запоминаем источник перетаскивания (выделенные элементы панели)
         _dragSourcePanel = ReferenceEquals(list, LeftList) ? _vm.Left : _vm.Right;
+
+        // PNL-10: запоминаем зажатый Shift — обработаем в PointerReleased,
+        // когда встроенный выбор списка уже применён
+        _shiftPressed = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+    }
+
+
+
+    /// <summary>
+    /// Применяет выделение диапазона [from..to] к списку через ISelectionModel
+    /// (индексы зажимаются в границы списка).
+    /// </summary>
+    private static void ApplyRangeSelection(ListBox list, int from, int to, int count)
+    {
+        var selection = list.Selection;
+        selection.BeginBatchUpdate();
+        selection.Clear();
+        selection.SelectRange(
+            ExtendedSelection.ClampIndex(Math.Min(from, to), count),
+            ExtendedSelection.ClampIndex(Math.Max(from, to), count));
+        selection.EndBatchUpdate();
     }
 
     /// <summary>Перемещение с зажатой кнопкой: запускаем перенос выделенных элементов.</summary>
@@ -637,11 +707,38 @@ public partial class MainWindow : Window
         _dragPressedArgs = null;
     }
 
-    /// <summary>Отпускание кнопки: сбрасываем кандидата перетаскивания.</summary>
+    /// <summary>
+    /// Отпускание кнопки на списке: сбрасываем кандидата перетаскивания и
+    /// обрабатываем расширенное выделение (PNL-10): без Shift якорем
+    /// становится кликнутый элемент; со Shift применяется диапазон от якоря
+    /// до кликнутого элемента (включительно).
+    /// </summary>
     private void OnListPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         _dragCandidate = null;
         _dragPressedArgs = null;
+
+        if (sender is not ListBox list) return;
+        if ((list.SelectedItem as RowModel)?.Entry is not { } clicked) return;
+        var panel = ReferenceEquals(list, LeftList) ? _vm.Left : _vm.Right;
+        var paths = panel.Model.Entries.Select(en => en.FullPath).ToList();
+
+        // Shift+клик: диапазон от якоря до кликнутого элемента
+        if (_shiftPressed && e.KeyModifiers.HasFlag(KeyModifiers.Shift) && _selectAnchor is { } anchor)
+        {
+            var anchorIdx = ExtendedSelection.AnchorIndex(paths, anchor);
+            var clickedIdx = ExtendedSelection.AnchorIndex(paths, clicked.FullPath);
+            if (anchorIdx >= 0 && clickedIdx >= 0)
+            {
+                ApplyRangeSelection(list, anchorIdx, clickedIdx, paths.Count);
+                SyncSelectionFromUi();
+                _vm.UpdateAll();
+            }
+            return; // якорь при расширении не двигается
+        }
+
+        // Обычный клик: якорь = кликнутый элемент
+        _selectAnchor = clicked.FullPath;
     }
 
     /// <summary>
