@@ -74,8 +74,10 @@ public sealed class DirectoryComparator
             .ToList();
     }
 
-    /// <summary>Рекурсивное сравнение содержимого двух каталогов.</summary>
-    private void CompareDirs(string left, string right, string prefix, SyncCompareOptions opts, List<SyncDiffItem> result)
+    /// <summary>Рекурсивное сравнение содержимого двух каталогов.
+    /// <paramref name="forced"/> — принудительное состояние детей одностороннего
+    /// каталога (иначе дети OnlyRight-каталога ошибочно получали OnlyLeft).</summary>
+    private void CompareDirs(string left, string right, string prefix, SyncCompareOptions opts, List<SyncDiffItem> result, SyncItemState? forced = null)
     {
         var leftItems = List(left, opts.FilterMask);
         var rightItems = List(right, opts.FilterMask);
@@ -96,7 +98,7 @@ public sealed class DirectoryComparator
                 if (le!.IsDirectory && re!.IsDirectory)
                 {
                     // Каталог есть в обоих — спускаемся рекурсивно
-                    CompareDirs(le.FullPath, re!.FullPath, rel, opts, result);
+                    CompareDirs(le.FullPath, re!.FullPath, rel, opts, result, forced);
                     continue;
                 }
                 if (le!.IsDirectory != re!.IsDirectory)
@@ -111,19 +113,20 @@ public sealed class DirectoryComparator
             }
             else if (hasLeft)
             {
-                AddOneSided(le!, right, name, rel, SyncItemState.OnlyLeft, opts, result);
+                AddOneSided(le!, right, name, rel, forced ?? SyncItemState.OnlyLeft, opts, result);
             }
             else
             {
-                AddOneSided(re!, left, name, rel, SyncItemState.OnlyRight, opts, result);
+                AddOneSided(re!, left, name, rel, forced ?? SyncItemState.OnlyRight, opts, result);
             }
         }
     }
 
     /// <summary>
     /// Добавляет элементы, существующие только с одной стороны.
-    /// Каталоги рекурсивно обходятся (дети получают то же состояние),
-    /// пустой каталог добавляется одной записью.
+    /// Каталоги рекурсивно обходятся: сначала добавляется запись самого
+    /// каталога (для зеркала SYNC-01 — рекурсивного удаления; при копировании
+    /// безвредна), затем его дети (пустой каталог — одна запись).
     /// </summary>
     private void AddOneSided(
         FileEntry existing, string oppositeRoot, string name, string rel,
@@ -131,15 +134,15 @@ public sealed class DirectoryComparator
     {
         if (existing.IsDirectory)
         {
+            // Запись самого каталога — приёмник сможет удалить его целиком (зеркало)
+            result.Add(MakeItem(rel, existing, null, state));
+
             var children = List(existing.FullPath, opts.FilterMask);
-            if (children.Count == 0)
-            {
-                // Пустой каталог — одна запись (чтобы приёмник смог его создать)
-                result.Add(MakeItem(rel, existing, null, state));
-                return;
-            }
-            // Рекурсия: отсутствующая сторона даёт пустой список, все дети получают состояние state
-            CompareDirs(existing.FullPath, Path.Combine(oppositeRoot, name), rel, opts, result);
+            if (children.Count == 0) return;
+
+            // Рекурсия: отсутствующая сторона даёт пустой список, все дети
+            // наследуют состояние родителя (forced)
+            CompareDirs(existing.FullPath, Path.Combine(oppositeRoot, name), rel, opts, result, state);
             return;
         }
         result.Add(MakeItem(rel, existing, null, state));

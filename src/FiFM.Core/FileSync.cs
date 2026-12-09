@@ -11,6 +11,14 @@ public enum SyncDirection
 
     /// <summary>Синхронизировать в обе стороны (новее — в более старую сторону).</summary>
     Both,
+
+    /// <summary>Зеркало: правый каталог становится точной копией левого —
+    /// лишние справа элементы удаляются (SYNC-01).</summary>
+    MirrorLeftToRight,
+
+    /// <summary>Зеркало: левый каталог становится точной копией правого —
+    /// лишние слева элементы удаляются (SYNC-01).</summary>
+    MirrorRightToLeft,
 }
 
 /// <summary>Действие плана синхронизации для одного элемента.</summary>
@@ -24,6 +32,12 @@ public enum SyncAction
 
     /// <summary>Скопировать из правого каталога в левый.</summary>
     CopyRightToLeft,
+
+    /// <summary>Удалить лишний справа элемент (зеркало слева направо, SYNC-01).</summary>
+    DeleteFromRight,
+
+    /// <summary>Удалить лишний слева элемент (зеркало справа налево, SYNC-01).</summary>
+    DeleteFromLeft,
 }
 
 /// <summary>Элемент плана синхронизации.</summary>
@@ -78,6 +92,14 @@ public static class FileSyncPlanner
                     ? SyncAction.CopyRightToLeft
                     : SyncAction.CopyLeftToRight,
 
+            // Зеркало (SYNC-01): источник копируется, лишние на приёмнике удаляются
+            (SyncItemState.OnlyLeft, SyncDirection.MirrorLeftToRight) => SyncAction.CopyLeftToRight,
+            (SyncItemState.OnlyRight, SyncDirection.MirrorLeftToRight) => SyncAction.DeleteFromRight,
+            (SyncItemState.OnlyRight, SyncDirection.MirrorRightToLeft) => SyncAction.CopyRightToLeft,
+            (SyncItemState.OnlyLeft, SyncDirection.MirrorRightToLeft) => SyncAction.DeleteFromLeft,
+            (SyncItemState.Differs, SyncDirection.MirrorLeftToRight) => SyncAction.CopyLeftToRight,
+            (SyncItemState.Differs, SyncDirection.MirrorRightToLeft) => SyncAction.CopyRightToLeft,
+
             _ => SyncAction.Skip,
         };
 }
@@ -93,7 +115,8 @@ public sealed class FileSyncExecutor
     public FileSyncExecutor(IFileSystem fs) => _fs = fs;
 
     /// <summary>
-    /// Выполняет план: для каждой записи копирует источник в приёмник.
+    /// Выполняет план: для каждой записи копирует источник в приёмник
+    /// или (зеркало, SYNC-01) удаляет лишний элемент приёмника.
     /// Возвращает результат с количеством выполненных действий и ошибками.
     /// </summary>
     public OperationResult Execute(
@@ -108,22 +131,17 @@ public sealed class FileSyncExecutor
             var entry = plan[i];
             progress?.Invoke(new FileOperationProgress(i, plan.Count, entry.Item.RelativePath));
 
-            var (source, dest) = entry.Action == SyncAction.CopyLeftToRight
-                ? (Path.Combine(leftDir, entry.Item.RelativePath), Path.Combine(rightDir, entry.Item.RelativePath))
-                : (Path.Combine(rightDir, entry.Item.RelativePath), Path.Combine(leftDir, entry.Item.RelativePath));
-
             try
             {
-                if (entry.Item.IsDirectory)
+                switch (entry.Action)
                 {
-                    _fs.CreateDirectory(dest);
-                }
-                else
-                {
-                    // Создаём промежуточные каталоги приёмника
-                    var destDir = Path.GetDirectoryName(dest);
-                    if (!string.IsNullOrEmpty(destDir)) _fs.CreateDirectory(destDir);
-                    _fs.CopyFile(source, dest, overwrite: true);
+                    case SyncAction.DeleteFromRight:
+                    case SyncAction.DeleteFromLeft:
+                        DeleteExtra(entry, leftDir, rightDir);
+                        break;
+                    default:
+                        CopyEntry(entry, leftDir, rightDir);
+                        break;
                 }
                 done++;
             }
@@ -135,5 +153,43 @@ public sealed class FileSyncExecutor
 
         progress?.Invoke(new FileOperationProgress(plan.Count, plan.Count, string.Empty));
         return errors.Count == 0 ? OperationResult.Ok(done) : OperationResult.Fail(done, errors);
+    }
+
+    /// <summary>Копирует элемент плана из источника в приёмник.</summary>
+    private void CopyEntry(SyncPlanEntry entry, string leftDir, string rightDir)
+    {
+        var (source, dest) = entry.Action == SyncAction.CopyLeftToRight
+            ? (Path.Combine(leftDir, entry.Item.RelativePath), Path.Combine(rightDir, entry.Item.RelativePath))
+            : (Path.Combine(rightDir, entry.Item.RelativePath), Path.Combine(leftDir, entry.Item.RelativePath));
+
+        if (entry.Item.IsDirectory)
+        {
+            _fs.CreateDirectory(dest);
+        }
+        else
+        {
+            // Создаём промежуточные каталоги приёмника
+            var destDir = Path.GetDirectoryName(dest);
+            if (!string.IsNullOrEmpty(destDir)) _fs.CreateDirectory(destDir);
+            _fs.CopyFile(source, dest, overwrite: true);
+        }
+    }
+
+    /// <summary>
+    /// Удаляет лишний элемент приёмника (зеркало, SYNC-01). Если элемент
+    /// уже удалён вместе с родительским каталогом (рекурсивное удаление),
+    /// пропускаем молча.
+    /// </summary>
+    private void DeleteExtra(SyncPlanEntry entry, string leftDir, string rightDir)
+    {
+        var dest = Path.Combine(
+            entry.Action == SyncAction.DeleteFromRight ? rightDir : leftDir,
+            entry.Item.RelativePath);
+        if (!_fs.Exists(dest)) return; // уже удалён вместе с родителем
+
+        if (entry.Item.IsDirectory)
+            _fs.DeleteDirectory(dest);
+        else
+            _fs.DeleteFile(dest);
     }
 }

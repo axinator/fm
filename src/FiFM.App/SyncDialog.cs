@@ -33,7 +33,14 @@ public sealed class SyncDialog : Window
 
         _left.Text = leftPath;
         _right.Text = rightPath;
-        _direction.ItemsSource = new[] { "Слева направо", "Справа налево", "В обе стороны" };
+        _direction.ItemsSource = new[]
+        {
+            "Слева направо",
+            "Справа налево",
+            "В обе стороны",
+            "Зеркало: слева направо (лишние справа удалить)",
+            "Зеркало: справа налево (лишние слева удалить)",
+        };
         _direction.SelectedIndex = 0;
         _direction.MinWidth = 160;
 
@@ -68,7 +75,7 @@ public sealed class SyncDialog : Window
         var panel = new StackPanel { Margin = new Thickness(12), Spacing = 4 };
         panel.Children.Add(pathPanel);
         panel.Children.Add(dirPanel);
-        panel.Children.Add(new TextBlock { Text = "Элементы для копирования (отметьте нужные):", Margin = new Thickness(0, 8, 0, 0) });
+        panel.Children.Add(new TextBlock { Text = "Элементы синхронизации (отметьте нужные):", Margin = new Thickness(0, 8, 0, 0) });
         panel.Children.Add(_list);
         panel.Children.Add(_status);
         panel.Children.Add(buttons);
@@ -139,6 +146,8 @@ public sealed class SyncDialog : Window
         {
             1 => SyncDirection.RightToLeft,
             2 => SyncDirection.Both,
+            3 => SyncDirection.MirrorLeftToRight,
+            4 => SyncDirection.MirrorRightToLeft,
             _ => SyncDirection.LeftToRight,
         };
 
@@ -149,15 +158,19 @@ public sealed class SyncDialog : Window
             return;
         }
 
-        var ok = await UiHelpers.ConfirmRelativeTo(
-            this, "Синхронизация",
-            $"Будет выполнено действий: {plan.Count}. Продолжить?");
+        // Зеркало (SYNC-01): удаления требуют отдельного подтверждения
+        var deletes = plan.Count(e =>
+            e.Action is SyncAction.DeleteFromLeft or SyncAction.DeleteFromRight);
+        var message = deletes > 0
+            ? $"Будет выполнено действий: {plan.Count}, из них УДАЛЕНИЕ элементов приёмника: {deletes}.\nУдалённые элементы восстановить нельзя. Продолжить?"
+            : $"Будет выполнено действий: {plan.Count}. Продолжить?";
+        var ok = await UiHelpers.ConfirmRelativeTo(this, "Синхронизация", message);
         if (!ok) return;
 
         var result = new FileSyncExecutor(_fs).Execute(
             (_left.Text ?? string.Empty).Trim(), (_right.Text ?? string.Empty).Trim(), plan);
         _status.Text = result.Succeeded
-            ? $"Готово: скопировано {result.ProcessedCount} элементов"
+            ? $"Готово: выполнено {result.ProcessedCount} действий"
             : $"Выполнено {result.ProcessedCount}, ошибок: {result.Errors.Count}";
         if (!result.Succeeded)
             await UiHelpers.ConfirmRelativeTo(this, "Синхронизация", string.Join("\n", result.Errors.Take(5)));

@@ -264,7 +264,7 @@ public class SyncTests : TempDirFixture
         var result = new FileSyncExecutor(Fs).Execute(left, right, plan);
 
         Assert.True(result.Succeeded);
-        Assert.Equal(2, result.ProcessedCount); // a.txt + sub/b.txt (каталог sub создаётся автоматически)
+        Assert.Equal(3, result.ProcessedCount); // a.txt + каталог sub + sub/b.txt
         Assert.Equal("content", File.ReadAllText(Path.Combine(right, "a.txt")));
         Assert.Equal("nested", File.ReadAllText(Path.Combine(right, "sub", "b.txt")));
     }
@@ -334,5 +334,155 @@ public class SyncTests : TempDirFixture
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(Path.Combine(right, "emptydir")));
+    }
+
+    // ─── Зеркало (SYNC-01) ─────────────────────────────────────────────────
+
+    /// <summary>Зеркало слева направо: лишние справа удаляются, остальное копируется.</summary>
+    [Fact]
+    public void Plan_MirrorLeftToRight_DeletesOnlyRight_CopiesRest()
+    {
+        var items = new[]
+        {
+            Item("a.txt", SyncItemState.OnlyLeft),
+            Item("b.txt", SyncItemState.OnlyRight),
+            Item("c.txt", SyncItemState.Differs),
+            Item("d.txt", SyncItemState.Identical),
+        };
+
+        var plan = FileSyncPlanner.Plan(items, SyncDirection.MirrorLeftToRight);
+
+        Assert.Equal(
+            new[]
+            {
+                new SyncPlanEntry(items[0], SyncAction.CopyLeftToRight),
+                new SyncPlanEntry(items[1], SyncAction.DeleteFromRight),
+                new SyncPlanEntry(items[2], SyncAction.CopyLeftToRight),
+            },
+            plan);
+    }
+
+    /// <summary>Зеркало справа налево: лишние слева удаляются.</summary>
+    [Fact]
+    public void Plan_MirrorRightToLeft_DeletesOnlyLeft_CopiesRest()
+    {
+        var items = new[]
+        {
+            Item("a.txt", SyncItemState.OnlyLeft),
+            Item("b.txt", SyncItemState.OnlyRight),
+        };
+
+        var plan = FileSyncPlanner.Plan(items, SyncDirection.MirrorRightToLeft);
+
+        Assert.Equal(
+            new[]
+            {
+                new SyncPlanEntry(items[0], SyncAction.DeleteFromLeft),
+                new SyncPlanEntry(items[1], SyncAction.CopyRightToLeft),
+            },
+            plan);
+    }
+
+    /// <summary>Односторонний каталог даёт запись самого каталога и его детей.</summary>
+    [Fact]
+    public void Comparator_OneSidedNonEmptyDirectory_HasDirectoryEntryAndChildren()
+    {
+        var left = MakeDir("left");
+        var right = MakeDir("right");
+        MakeFile(Path.Combine("left", "sub", "a.txt"));
+
+        var items = new DirectoryComparator(Fs).Compare(left, right);
+
+        Assert.Contains(items, i => i.RelativePath == "sub" && i.IsDirectory
+            && i.State == SyncItemState.OnlyLeft);
+        Assert.Contains(items, i => i.RelativePath == "sub/a.txt"
+            && i.State == SyncItemState.OnlyLeft);
+    }
+
+    /// <summary>Дети одностороннего ПРАВОГО каталога наследуют OnlyRight
+    /// (регрессия инверсии состояния при рекурсии).</summary>
+    [Fact]
+    public void Comparator_OnlyRightDirectory_ChildrenInheritOnlyRight()
+    {
+        var left = MakeDir("left");
+        var right = MakeDir("right");
+        MakeFile(Path.Combine("right", "sub", "a.txt"));
+
+        var items = new DirectoryComparator(Fs).Compare(left, right);
+
+        Assert.Contains(items, i => i.RelativePath == "sub" && i.State == SyncItemState.OnlyRight);
+        Assert.Contains(items, i => i.RelativePath == "sub/a.txt" && i.State == SyncItemState.OnlyRight);
+    }
+
+    /// <summary>Копирование справа налево переносит односторонний каталог с детьми.</summary>
+    [Fact]
+    public void Execute_RightToLeft_CopiesOnlyRightDirectoryWithChildren()
+    {
+        var left = MakeDir("left");
+        var right = MakeDir("right");
+        MakeFile(Path.Combine("right", "sub", "a.txt"), "from-right");
+
+        var items = new DirectoryComparator(Fs).Compare(left, right);
+        var plan = FileSyncPlanner.Plan(items, SyncDirection.RightToLeft);
+        var result = new FileSyncExecutor(Fs).Execute(left, right, plan);
+
+        Assert.True(result.Succeeded, string.Join("|", result.Errors));
+        Assert.True(File.Exists(Path.Combine(left, "sub", "a.txt")));
+        Assert.Equal("from-right", File.ReadAllText(Path.Combine(left, "sub", "a.txt")));
+    }
+
+    /// <summary>Зеркало выполняет удаление лишних файлов и каталогов приёмника.</summary>
+    [Fact]
+    public void Execute_Mirror_DeletesExtraFilesAndDirectories()
+    {
+        var left = MakeDir("left");
+        var right = MakeDir("right");
+        MakeFile(Path.Combine("left", "keep.txt"), "left");
+        MakeFile(Path.Combine("right", "extra.txt"), "right");
+        MakeFile(Path.Combine("right", "extra-dir", "inner.txt"), "right");
+
+        var items = new DirectoryComparator(Fs).Compare(left, right);
+        var plan = FileSyncPlanner.Plan(items, SyncDirection.MirrorLeftToRight);
+        var result = new FileSyncExecutor(Fs).Execute(left, right, plan);
+
+        Assert.True(result.Succeeded);
+        Assert.False(File.Exists(Path.Combine(right, "extra.txt")));
+        Assert.False(Directory.Exists(Path.Combine(right, "extra-dir")));
+        Assert.True(File.Exists(Path.Combine(right, "keep.txt")));
+    }
+
+    /// <summary>Дети удалённого каталога уже удалены рекурсией — пропускаются молча.</summary>
+    [Fact]
+    public void Execute_Mirror_ToleratesAlreadyDeletedChildren()
+    {
+        var left = MakeDir("left");
+        var right = MakeDir("right");
+        MakeFile(Path.Combine("right", "sub", "a.txt"), "right");
+
+        var items = new DirectoryComparator(Fs).Compare(left, right);
+        var plan = FileSyncPlanner.Plan(items, SyncDirection.MirrorLeftToRight);
+        var result = new FileSyncExecutor(Fs).Execute(left, right, plan);
+
+        Assert.True(result.Succeeded);
+        Assert.Empty(result.Errors);
+        Assert.False(Directory.Exists(Path.Combine(right, "sub")));
+    }
+
+    /// <summary>Зеркало справа налево удаляет лишние файлы слева.</summary>
+    [Fact]
+    public void Execute_MirrorRightToLeft_DeletesExtraLeftFiles()
+    {
+        var left = MakeDir("left");
+        var right = MakeDir("right");
+        MakeFile(Path.Combine("left", "extra.txt"), "left");
+        MakeFile(Path.Combine("right", "keep.txt"), "right");
+
+        var items = new DirectoryComparator(Fs).Compare(left, right);
+        var plan = FileSyncPlanner.Plan(items, SyncDirection.MirrorRightToLeft);
+        var result = new FileSyncExecutor(Fs).Execute(left, right, plan);
+
+        Assert.True(result.Succeeded);
+        Assert.False(File.Exists(Path.Combine(left, "extra.txt")));
+        Assert.True(File.Exists(Path.Combine(left, "keep.txt")));
     }
 }
