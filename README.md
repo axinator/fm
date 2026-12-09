@@ -44,7 +44,8 @@ Norton/Total Commander-клинов. Стек: **.NET 11 + Avalonia UI** (Window
 - Удалённые файловые системы (Ctrl+F8): подключение панели к FTP/FTPS/SFTP
   (FluentFTP / SSH.NET); панель работает с удалённым каталогом как с обычным
   (навигация, создание/переименование/удаление, копирование на вторую панель,
-  редактор F4); параметры подключения запоминаются в конфигурации (без пароля)
+  редактор F4); параметры подключения запоминаются в конфигурации (без пароля),
+  пароль — опционально в защищённом хранилище ОС (DPAPI в Windows, SEC-01)
 - Права файла (chmod, «Права файла…»): просмотр и установка Unix-прав
   (rwx для владельца/группы/остальных, восьмеричное или чекбоксы) на
   FTP/SFTP-панелях; аналог chmod в Midnight Commander
@@ -86,6 +87,7 @@ fm/
 │   │   ├── FileDiff.cs           построчный diff (LCS, Ctrl+Shift+D)
 │   │   ├── TabSetModel.cs        вкладки панелей (пути/фильтры на вкладку)
 │   │   ├── Remote/               удалённые ФС: IFsProvider, FTP/FTPS/SFTP
+│   │   ├── Security/             хранилище секретов: InMemory/AES-GCM/DPAPI (SEC-01)
 │   │   ├── FtpFileSystem.cs      адаптер IFileSystem поверх FTP (FluentFTP)
 │   │   ├── SftpFileSystem.cs     адаптер IFileSystem поверх SFTP (SSH.NET)
 │   │   ├── InMemoryFileSystem.cs in-memory ФС (мок-провайдер для тестов)
@@ -107,7 +109,7 @@ fm/
 │       ├── ThemeHelper.cs        применение светлой/тёмной/системной темы
 │       └── UiHelpers.cs         диалоги ввода, просмотра и свойств
 └── tests/
-    └── FiFM.Core.Tests/       — 487 юнит-тестов (xUnit)
+    └── FiFM.Core.Tests/       — 505 юнит-тестов (xUnit)
 ```
 
 ## Сборка и запуск
@@ -123,7 +125,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 
 ## Тестирование
 
-Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 487 тестов):
+Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 505 тестов):
 
 | Область | Тесты |
 |---|---|
@@ -155,6 +157,7 @@ dotnet run --project src/FiFM.App   # запуск приложения
 | Прогресс и ETA | ProgressTrackerTests (скорость, ETA, два уровня — OPS-08) |
 | Атомарность | AtomicWriterTests (временный файл + замена, сохранность при сбое — OPS-09) |
 | Конфликты имён | ConflictPolicyTests (уникальные имена, правила Overwrite/Skip/Rename, renameMap в Copy/Move — OPS-03) |
+| Секреты | SecretStoreTests (in-memory, AES-256-GCM файл, DPAPI в Windows, защита от чужого ключа — SEC-01) |
 | Запуск процессов | LauncherServiceTests (через подменный IProcessStarter) |
 
 ## Документация пользователя

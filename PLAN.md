@@ -71,6 +71,7 @@ fm.sln
 - OPS-08 — Точный прогресс ✔ (ProgressTracker: скорость/ETA/два уровня; побайтовый отчёт переносов; 470 тестов)
 - OPS-09 — Атомарность ✔ (AtomicWriter: временный файл + атомарная замена, Move(overwrite); 476 тестов)
 - OPS-03 — Диалог конфликтов ✔ (ConflictPolicy: уникальные имена, Overwrite/Skip/Rename + «применить ко всем»; ConflictDialog в F5/F6; 487 тестов)
+- SEC-01 — Хранилище секретов ✔ (ISecretStore: InMemory/AES-GCM/DPAPI в Windows; «Сохранить пароль» в ConnectDialog; 505 тестов)
 ## 6. Итог приёмки
 - `dotnet build` — 0 ошибок, 0 предупреждений.
 - `dotnet test` — 71 тест, все зелёные (ядро: файловая система, операции,

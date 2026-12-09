@@ -39,6 +39,12 @@ public sealed class MainViewModel
     /// <summary>Горячий список каталогов (Ctrl+T, стиль MC Hotlist).</summary>
     public HotlistService Hotlist { get; } = new();
 
+    /// <summary>
+    /// Хранилище секретов (SEC-01): пароли удалённых подключений.
+    /// На Windows — DPAPI (привязано к учётной записи), иначе — в памяти.
+    /// </summary>
+    public FiFM.Core.Security.ISecretStore Secrets { get; }
+
     /// <summary>Набор вкладок панелей (каждая вкладка — своя пара путей).</summary>
     public TabSetModel TabSet { get; private set; } = null!;
 
@@ -61,13 +67,15 @@ public sealed class MainViewModel
 
     public MainViewModel(IFileSystem fs, FileOperations ops, LauncherService launcher,
         string leftPath, string rightPath, DriveService? drives = null,
-        IConfigStore? configStore = null, AppConfig? config = null)
+        IConfigStore? configStore = null, AppConfig? config = null,
+        FiFM.Core.Security.ISecretStore? secrets = null)
     {
         _fs = fs;
         _ops = ops;
         _launcher = launcher;
         _drives = drives ?? new DriveService(new RealDriveProvider());
         ConfigStore = configStore;
+        Secrets = secrets ?? FiFM.Core.Security.SecretStoreFactory.Create();
         Config = config ?? configStore?.Load() ?? new AppConfig();
 
         // Восстанавливаем каталог панели из конфигурации, если он существует
@@ -445,7 +453,7 @@ public sealed class MainViewModel
     /// параметры подключения (без пароля) в конфигурацию.
     /// </summary>
     /// <exception cref="Exception">Ошибка соединения — пробрасывается для отображения в диалоге.</exception>
-    public void ConnectRemote(FiFM.Core.Remote.FsConnection connection, bool toLeft)
+    public void ConnectRemote(FiFM.Core.Remote.FsConnection connection, bool toLeft, bool savePassword = false)
     {
         var remoteFs = _fsFactory.Connect(connection);
 
@@ -472,6 +480,13 @@ public sealed class MainViewModel
             r.Host == cfg.Host && r.Protocol == cfg.Protocol && r.User == cfg.User);
         Config.RemoteConnections.Add(cfg);
         ConfigStore?.Save(Config);
+
+        // SEC-01: пароль — в защищённое хранилище (только по запросу пользователя)
+        var secretKey = FiFM.Core.Security.SecretKey.For(connection);
+        if (savePassword && connection.Password.Length > 0)
+            Secrets.Set(secretKey, connection.Password);
+        else
+            Secrets.Delete(secretKey);
 
         (toLeft ? _left : _right).StatusText =
             $"Подключено: {connection.Protocol}://{connection.Host}";

@@ -20,6 +20,7 @@ public sealed class ConnectDialog : Window
     private readonly TextBox _password = new() { PasswordChar = '•' };
     private readonly TextBox _path = new() { Text = "/" };
     private readonly ComboBox _target = new();
+    private readonly CheckBox _savePassword = new() { Content = "Сохранить пароль" };
 
     /// <summary>Параметры подключения, выбранные пользователем (null при отмене).</summary>
     public FsConnection? Connection { get; private set; }
@@ -27,11 +28,17 @@ public sealed class ConnectDialog : Window
     /// <summary>Панель-цель: true — левая, false — правая.</summary>
     public bool ToLeftPanel { get; private set; } = true;
 
+    /// <summary>Сохранить пароль в защищённом хранилище (SEC-01).</summary>
+    public bool SavePassword => _savePassword.IsChecked == true;
+
     /// <summary>
     /// Создаёт диалог подключения; <paramref name="saved"/> — сохранённые
-    /// подключения из конфигурации (заполняются в комбобокс хоста).
+    /// подключения из конфигурации (заполняются в комбобокс хоста);
+    /// <paramref name="secrets"/> — хранилище секретов (SEC-01): если для
+    /// сохранённого подключения есть пароль, поле заполняется автоматически.
     /// </summary>
-    public ConnectDialog(IReadOnlyList<RemoteFsConfig>? saved = null)
+    public ConnectDialog(IReadOnlyList<RemoteFsConfig>? saved = null,
+        FiFM.Core.Security.ISecretStore? secrets = null)
     {
         Title = "Подключиться к серверу";
         SizeToContent = SizeToContent.WidthAndHeight;
@@ -55,6 +62,19 @@ public sealed class ConnectDialog : Window
                 FsProtocol.Sftp => 2,
                 _ => 0,
             };
+
+            // SEC-01: подставляем сохранённый пароль, если он есть в хранилище
+            if (secrets is not null)
+            {
+                var key = FiFM.Core.Security.SecretKey.For(new FsConnection
+                {
+                    Protocol = saved[0].Protocol,
+                    Host = saved[0].Host,
+                    User = saved[0].User,
+                });
+                if (secrets.TryGet(key, out var stored) && stored.Length > 0)
+                    _password.Text = stored;
+            }
         }
 
         _target.Items.Add(new ComboBoxItem { Content = "Левая панель" });
@@ -74,6 +94,7 @@ public sealed class ConnectDialog : Window
             Row("Пароль:", _password),
             Row("Каталог:", _path),
             Row("Панель:", _target),
+            _savePassword,
             new StackPanel
             {
                 Orientation = Orientation.Horizontal,

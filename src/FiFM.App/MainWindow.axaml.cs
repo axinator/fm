@@ -940,12 +940,12 @@ public partial class MainWindow : Window
     private async void ShowConnectDialog()
     {
         var toLeft = _vm.CursorInLeftPanel; // панель под курсором — цель подключения
-        var dialog = new ConnectDialog(_vm.Config.RemoteConnections);
+        var dialog = new ConnectDialog(_vm.Config.RemoteConnections, _vm.Secrets);
         await dialog.ShowDialog(this);
         if (dialog.Connection is not { } connection) return;
         try
         {
-            _vm.ConnectRemote(connection, dialog.ToLeftPanel);
+            _vm.ConnectRemote(connection, dialog.ToLeftPanel, dialog.SavePassword);
         }
         catch (Exception ex)
         {
