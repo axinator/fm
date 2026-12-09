@@ -828,12 +828,13 @@ public sealed class MainViewModel
         UpdateAll();
     }
 
-    /// <summary>Определяет схему пути архива по расширению.</summary>
+    /// <summary>Определяет схему пути архива по расширению (ARC-03: 7z/rar/zst — универсальная схема).</summary>
     private static string DetectArchiveScheme(string archiveFile)
     {
         var ext = System.IO.Path.GetExtension(archiveFile).ToLowerInvariant();
         if (ext == ".gz") return FiFM.Core.Archives.ArchivePath.Gz(archiveFile);
-        return FiFM.Core.Archives.ArchivePath.Zip(archiveFile);
+        if (ext == ".zip") return FiFM.Core.Archives.ArchivePath.Zip(archiveFile);
+        return FiFM.Core.Archives.ArchivePath.Arc(archiveFile);
     }
 
     /// <summary>Извлекает файл из архива во временный каталог и открывает его.</summary>

@@ -2,13 +2,13 @@ namespace FiFM.Core.Archives;
 
 /// <summary>
 /// Сервис архивов: маршрутизирует запросы между поставщиками форматов
-/// (zip, gz, tar) и предоставляет единые операции для UI.
+/// (zip, gz, tar, zst, 7z, rar) и предоставляет единые операции для UI.
 /// </summary>
 public sealed class ArchiveService
 {
     private readonly List<IArchiveProvider> _providers;
 
-    /// <summary>Создаёт сервис с поставщиками по умолчанию (zip, gz, tar).</summary>
+    /// <summary>Создаёт сервис с поставщиками по умолчанию (zip, gz, tar, zst, 7z, rar).</summary>
     public ArchiveService() : this(DefaultProviders())
     {
     }
@@ -19,9 +19,16 @@ public sealed class ArchiveService
         _providers = providers.ToList();
     }
 
-    /// <summary>Поставщики форматов по умолчанию.</summary>
+    /// <summary>Поставщики форматов по умолчанию (ARC-03: + zst, 7z, rar).</summary>
     public static IReadOnlyList<IArchiveProvider> DefaultProviders() =>
-        [new ZipArchiveProvider(), new GzipArchiveProvider(), new TarArchiveProvider()];
+        [
+            new ZipArchiveProvider(),
+            new GzipArchiveProvider(),
+            new TarArchiveProvider(),
+            new ZstandardArchiveProvider(),
+            new SharpCompressArchiveProvider("7z", ".7z"),
+            new SharpCompressArchiveProvider("rar", ".rar"),
+        ];
 
     /// <summary>Проверяет, поддерживается ли архив (любым из поставщиков).</summary>
     public bool IsSupportedArchive(string archiveFile) =>
