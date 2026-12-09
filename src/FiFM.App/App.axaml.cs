@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using FiFM.Core;
 
 namespace FiFM.App;
 
@@ -9,6 +10,12 @@ namespace FiFM.App;
 /// </summary>
 public class App : Application
 {
+    /// <summary>
+    /// Шлюз единственного экземпляра (CMD-08); устанавливается Program
+    /// в основном экземпляре; аргументы вторичного запуска открывают каталоги.
+    /// </summary>
+    public static SingleInstanceGate? CliGate { get; set; }
+
     /// <inheritdoc />
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -17,7 +24,12 @@ public class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow();
+            var window = new MainWindow();
+            desktop.MainWindow = window;
+
+            // Пути из вторичного запуска (CMD-08) открываются в панелях
+            if (CliGate is { } gate)
+                gate.ArgumentsReceived += arguments => window.OpenPathsFromCli(arguments);
         }
         base.OnFrameworkInitializationCompleted();
     }

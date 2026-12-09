@@ -781,6 +781,27 @@ public partial class MainWindow : Window
         await dialog.ShowDialog(this);
     }
 
+    /// <summary>
+    /// Открывает пути из аргументов командной строки (CMD-08): первый путь —
+    /// в активную панель, второй — в другую панель. Вызывается из фонового
+    /// потока шлюза единственного экземпляра, поэтому маршалируется в UI.
+    /// </summary>
+    public void OpenPathsFromCli(IReadOnlyList<string> arguments)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            var options = FiFM.Core.CliOptions.Parse(arguments);
+            if (options.Paths.Count == 0) return;
+
+            _vm.NavigateToPath(options.Paths[0]);
+            if (options.Paths.Count > 1)
+            {
+                _vm.CursorInLeftPanel = !_vm.CursorInLeftPanel;
+                _vm.NavigateToPath(options.Paths[1]);
+            }
+        });
+    }
+
     /// <summary>Показать/скрыть командную строку под панелями (F11).</summary>
     private void ToggleCommandBar()
     {
