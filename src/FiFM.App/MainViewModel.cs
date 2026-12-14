@@ -219,6 +219,9 @@ public sealed class MainViewModel
     /// <summary>Открыть диалог поиска (Alt+F7); устанавливается окном.</summary>
     public Action? OpenSearchDialog { get; set; }
 
+    /// <summary>Открыть диалог поиска и замены (Ctrl+Shift+F); устанавливается окном.</summary>
+    public Action? OpenSearchReplaceDialog { get; set; }
+
     /// <summary>Открыть диалог массового переименования (Ctrl+M); устанавливается окном.</summary>
     public Action? OpenMultiRenameDialog { get; set; }
 
@@ -517,6 +520,9 @@ public sealed class MainViewModel
 
     /// <summary>Поиск файлов (Alt+F7).</summary>
     public ICommand SearchCommand => new RelayCommand(() => OpenSearchDialog?.Invoke());
+
+    /// <summary>Поиск и замена в файлах (Ctrl+Shift+F).</summary>
+    public ICommand SearchReplaceCommand => new RelayCommand(() => OpenSearchReplaceDialog?.Invoke());
 
     /// <summary>Массовое переименование (Ctrl+M).</summary>
     public ICommand MultiRenameCommand => new RelayCommand(() => OpenMultiRenameDialog?.Invoke());

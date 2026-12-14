@@ -36,6 +36,7 @@ public sealed class HotkeyRegistry
         new("PrevDriveCommand", "Предыдущий диск", "Ctrl+PageUp"),
         new("NextDriveCommand", "Следующий диск", "Ctrl+PageDown"),
         new("SearchCommand", "Поиск файлов", "Alt+F7"),
+        new("SearchReplaceCommand", "Поиск и замена в файлах", "Ctrl+Shift+F"),
         new("PropertiesCommand", "Свойства", "Alt+Enter"),
         new("BackCommand", "Назад", "Alt+Left"),
         new("ForwardCommand", "Вперёд", "Alt+Right"),

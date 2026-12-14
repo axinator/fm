@@ -3,7 +3,9 @@ using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using FiFM.Core;
 
@@ -45,8 +47,37 @@ public sealed class SearchDialog : Window
         tabs.Items.Add(new SearchPane(this, SearchMode.ByName, vm, ops, _search, _launcher, root, _profiles).Build());
         tabs.Items.Add(new SearchPane(this, SearchMode.ByContent, vm, ops, _search, _launcher, root, _profiles).Build());
         tabs.Items.Add(new SearchPane(this, SearchMode.Duplicates, vm, ops, _search, _launcher, root, _profiles).Build());
+        _replacePane = new ReplacePane(this, vm, root);
+        tabs.Items.Add(_replacePane.Build());
 
         Content = tabs;
+
+        // Ctrl+Shift+F: сразу открыть вкладку «Замена»
+        tabs.AddHandler(KeyDownEvent, OnDialogKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>Панель «Замена» (SRCH-05), создаётся в конструкторе.</summary>
+    private readonly ReplacePane _replacePane;
+
+    /// <summary>Глобальный обработчик клавиш диалога (Ctrl+Shift+F → вкладка «Замена»).</summary>
+    private void OnDialogKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key == Key.F)
+        {
+            // переключаем TabControl на вкладку «Замена»
+            if (Content is TabControl { } tabs)
+            {
+                for (int i = 0; i < tabs.Items.Count; i++)
+                {
+                    if (ReferenceEquals(tabs.Items[i], _replacePane))
+                    {
+                        tabs.SelectedIndex = i;
+                        break;
+                    }
+                }
+            }
+            e.Handled = true;
+        }
     }
 
     /// <summary>Сохраняет профили в конфигурацию (вызывается после закрытия поиска).</summary>
@@ -74,8 +105,8 @@ public sealed class SearchDialog : Window
         private readonly CheckBox _subdirs = new() { Content = "В подкаталогах", IsChecked = true };
         private readonly CheckBox _hidden = new() { Content = "Скрытые файлы" };
         private readonly TextBox _minSize = new() { Text = "0", MinWidth = 70 };
-        private readonly TextBox _dateFrom = new() { MinWidth = 90, Watermark = "ГГГГ-ММ-ДД" };
-        private readonly TextBox _dateTo = new() { MinWidth = 90, Watermark = "ГГГГ-ММ-ДД" };
+        private readonly TextBox _dateFrom = new() { MinWidth = 90, PlaceholderText = "ГГГГ-ММ-ДД" };
+        private readonly TextBox _dateTo = new() { MinWidth = 90, PlaceholderText = "ГГГГ-ММ-ДД" };
         private readonly ListBox _results = new() { MinHeight = 240 };
         private readonly List<AdvancedSearchHit> _hits = [];
         private readonly TextBlock _status = new() { Margin = new Thickness(0, 6, 0, 0) };
@@ -460,6 +491,205 @@ public sealed class SearchDialog : Window
                 var info = Hit.MatchInfo is null ? "" : $"  [{Hit.MatchInfo}]";
                 return $"{Hit.Entry.Name,-30} {FileEntry.FormatSize(Hit.Entry.Size),12}  {Hit.Directory}{info}";
             }
+        }
+    }
+
+    /// <summary>
+    /// SRCH-05: панель «Замена» — поиск и замена в содержимом файлов
+    /// (режим Ctrl+Shift+F): regex-паттерн, подстановка с группами, учёт
+    /// регистра, обход подкаталогов, предварительный просмотр совпадений.
+    /// </summary>
+    private sealed class ReplacePane
+    {
+        private readonly Window _parent;
+        private readonly MainViewModel _vm;
+        private readonly FileSearchReplaceService _service;
+
+        private readonly TextBox _pattern = new() { MinWidth = 220 };
+        private readonly TextBox _replacement = new() { MinWidth = 220 };
+        private readonly CheckBox _regex = new() { Content = "Регулярное выражение", IsChecked = true };
+        private readonly CheckBox _caseSensitive = new() { Content = "Учитывать регистр" };
+        private readonly CheckBox _subdirs = new() { Content = "В подкаталогах", IsChecked = true };
+        private readonly CheckBox _hidden = new() { Content = "Скрытые файлы" };
+        private readonly TextBox _mask = new() { Text = "*", MinWidth = 120 };
+        private readonly TextBox _root;
+        private readonly ListBox _results = new() { MinHeight = 200 };
+        private readonly List<ReplaceMatch> _matches = [];
+        private readonly TextBlock _status = new() { Margin = new Thickness(0, 6, 0, 0) };
+
+        public ReplacePane(Window parent, MainViewModel vm, string rootPath)
+        {
+            _parent = parent;
+            _vm = vm;
+            _service = new FileSearchReplaceService(vm.Active.FileSystem);
+            _root = new TextBox { Text = rootPath, MinWidth = 300 };
+        }
+
+        /// <summary>Собирает параметры поиска-замены из полей формы.</summary>
+        private FileSearchReplaceOptions CollectOptions() => new()
+        {
+            Pattern = _pattern.Text ?? string.Empty,
+            Replacement = _replacement.Text ?? string.Empty,
+            UseRegex = _regex.IsChecked == true,
+            CaseSensitive = _caseSensitive.IsChecked == true,
+            Subdirectories = _subdirs.IsChecked == true,
+            ShowHidden = _hidden.IsChecked == true,
+            FileMask = string.IsNullOrWhiteSpace(_mask.Text) ? "*" : _mask.Text.Trim(),
+        };
+
+        /// <summary>Проверяет заполненность паттерна; возвращает true, если можно искать.</summary>
+        private bool EnsurePattern()
+        {
+            if (string.IsNullOrWhiteSpace(_pattern.Text))
+            {
+                _status.Text = "Введите паттерн поиска";
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>Выполняет поиск совпадений и заполняет список.</summary>
+        private void Find()
+        {
+            if (!EnsurePattern()) return;
+            _matches.Clear();
+            _results.Items.Clear();
+
+            try
+            {
+                var result = _service.Search(CollectOptions(), (_root.Text ?? "").Trim());
+                _matches.AddRange(result.Matches);
+                foreach (var m in result.Matches)
+                    _results.Items.Add(m);
+                _status.Text = result.Errors.Count == 0
+                    ? $"Найдено совпадений: {result.Count}"
+                    : $"Найдено: {result.Count}; ошибок: {result.Errors.Count}";
+            }
+            catch (ArgumentException ex)
+            {
+                _status.Text = $"Некорректный паттерн: {ex.Message}";
+            }
+        }
+
+        /// <summary>Выполняет замену во всех найденных файлах (с подтверждением).</summary>
+        private async void ReplaceAll()
+        {
+            if (!EnsurePattern()) return;
+            if (!await ShowConfirmAsync()) return;
+
+            try
+            {
+                var result = _service.Replace(CollectOptions(), (_root.Text ?? "").Trim(),
+                    progress: file => _status.Text = $"Обработан файл: {file}");
+                _status.Text = result.Succeeded
+                    ? $"Заменено: {result.Replacements} в {result.FilesChanged} файлах"
+                    : $"Заменено: {result.Replacements}; ошибок: {result.Errors.Count}";
+                _vm.UpdateAll();
+            }
+            catch (ArgumentException ex)
+            {
+                _status.Text = $"Некорректный паттерн: {ex.Message}";
+            }
+        }
+
+        /// <summary>Показывает модальное подтверждение замены; true — пользователь согласен.</summary>
+        private async Task<bool> ShowConfirmAsync()
+        {
+            Window? dialog = null;
+            dialog = new Window
+            {
+                Title = "Подтверждение замены",
+                Width = 420,
+                Height = 190,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = new StackPanel
+                {
+                    Margin = new Thickness(16),
+                    Spacing = 12,
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Text = $"Заменить во всех файлах каталога «{_root.Text}»?\nФайлы будут изменены без возможности отмены.",
+                            TextWrapping = TextWrapping.Wrap,
+                        },
+                        new StackPanel
+                        {
+                            Orientation = Orientation.Horizontal,
+                            Spacing = 8,
+                            HorizontalAlignment = HorizontalAlignment.Right,
+                            Children =
+                            {
+                                MakeButton("Заменить", () => dialog?.Close(true)),
+                                MakeButton("Отмена", () => dialog?.Close(false)),
+                            },
+                        },
+                    },
+                },
+            };
+            return await dialog.ShowDialog<bool>(_parent);
+        }
+
+        /// <summary>Строит панель вкладки.</summary>
+        public Control Build()
+        {
+            var form = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 8) };
+
+            var row1 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row1.Children.Add(new TextBlock { Text = "Найти:", VerticalAlignment = VerticalAlignment.Center });
+            row1.Children.Add(_pattern);
+            row1.Children.Add(_regex);
+            form.Children.Add(row1);
+
+            var row2 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row2.Children.Add(new TextBlock { Text = "Заменить на:", VerticalAlignment = VerticalAlignment.Center });
+            row2.Children.Add(_replacement);
+            row2.Children.Add(_caseSensitive);
+            form.Children.Add(row2);
+
+            var row3 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row3.Children.Add(new TextBlock { Text = "Каталог:", VerticalAlignment = VerticalAlignment.Center });
+            row3.Children.Add(_root);
+            form.Children.Add(row3);
+
+            var row4 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+            row4.Children.Add(new TextBlock { Text = "Маска:", VerticalAlignment = VerticalAlignment.Center });
+            row4.Children.Add(_mask);
+            row4.Children.Add(_subdirs);
+            row4.Children.Add(_hidden);
+            form.Children.Add(row4);
+
+            var buttons = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Margin = new Thickness(0, 8, 0, 0),
+            };
+            buttons.Children.Add(MakeButton("Найти", Find));
+            buttons.Children.Add(MakeButton("Заменить всё", ReplaceAll));
+            buttons.Children.Add(MakeButton("Закрыть", () => _parent.Close()));
+
+            var panel = new StackPanel { Margin = new Thickness(14), Spacing = 4 };
+            panel.Children.Add(new TextBlock
+            {
+                Text = "Поиск и замена в содержимом файлов (Ctrl+Shift+F)",
+                FontWeight = Avalonia.Media.FontWeight.Bold,
+                Margin = new Thickness(0, 0, 0, 6),
+            });
+            panel.Children.Add(form);
+            panel.Children.Add(new TextBlock { Text = "Совпадения:" });
+            panel.Children.Add(_results);
+            panel.Children.Add(_status);
+            panel.Children.Add(buttons);
+            return new TabItem { Header = "Замена", Content = panel };
+        }
+
+        /// <summary>Создаёт кнопку с обработчиком.</summary>
+        private static Button MakeButton(string text, Action action)
+        {
+            var b = new Button { Content = text, MinWidth = 120 };
+            b.Click += (_, _) => action();
+            return b;
         }
     }
 }

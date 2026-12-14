@@ -93,6 +93,18 @@ public partial class MainWindow : Window
             };
             dialog.Show(this);
         };
+        _vm.OpenSearchReplaceDialog = () =>
+        {
+            // SRCH-05: Ctrl+Shift+F — поиск и замена; открываем диалог поиска,
+            // вкладка «Замена» выбирается клавишей внутри диалога
+            var dialog = new SearchDialog(_vm, _ops);
+            dialog.Closed += (_, _) =>
+            {
+                dialog.PersistProfiles();
+                _vm.CaptureConfig();
+            };
+            dialog.Show(this);
+        };
         _vm.OpenMultiRenameDialog = () => new MultiRenameDialog(_vm, _ops).Show(this);
         _vm.OpenPropertiesDialog = ShowActiveProperties;
         _vm.OpenSettingsDialog = ShowSettings;
