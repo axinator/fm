@@ -104,10 +104,17 @@ public sealed class PanelViewModel : INotifyPropertyChanged
         UpdateStatus();
     }
 
-    /// <summary>Обновляет строку состояния: количество, выделение, свободное место.</summary>
+    /// <summary>
+    /// Обновляет строку состояния: количество, выделение, свободное место.
+    /// Формулировки — через AccessibilityDescriber (UI-05): корректная
+    /// русская плюрализация и описание выделения для скринридеров
+    /// (live-регион StatusText в MainWindow).
+    /// </summary>
     public void UpdateStatus()
     {
         var sel = _model.SelectedPaths.Count;
+        var total = _model.Entries.Count;
+        var itemWord = AccessibilityDescriber.Pluralize(total, "элемент", "элемента", "элементов");
         var size = sel > 0
             ? $"; выбрано: {_model.GetSelectionSize()} ({FileEntry.FormatSize(_model.GetSelectionSize())})"
             : string.Empty;
@@ -115,7 +122,10 @@ public sealed class PanelViewModel : INotifyPropertyChanged
         var free = FiFM.Core.Archives.ArchivePath.IsArchive(_model.CurrentPath)
             ? string.Empty
             : "; свободно: " + SafeFreeSpace(_model.CurrentPath);
-        StatusText = $"{_model.Entries.Count} элементов{size}{free}";
+        var selection = sel > 0
+            ? "; " + AccessibilityDescriber.DescribeSelection(sel, total).ToLowerInvariant()
+            : string.Empty;
+        StatusText = $"{total} {itemWord}{selection}{size}{free}";
     }
 
     /// <summary>Свободное место по пути; при ошибке — пустая строка.</summary>

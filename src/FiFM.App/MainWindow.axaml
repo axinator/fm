@@ -102,17 +102,21 @@
             <Button Content="Настройки" ToolTip.Tip="F9" Command="{Binding SettingsCommand}" />
         </StackPanel>
 
-        <!-- ===== Строка состояния ===== -->
+        <!-- ===== Строка состояния (UI-05: live-регион для скринридеров) ===== -->
         <TextBlock DockPanel.Dock="Bottom"
                    Margin="2,6,2,0"
+                   AutomationProperties.Name="Строка состояния"
+                   AutomationProperties.LiveSetting="Assertive"
                    Text="{Binding StatusText}" />
 
         <!-- ===== Командная строка под панелями (CMD-01, F11) ===== -->
         <StackPanel Name="CommandBar" DockPanel.Dock="Bottom" Margin="0,6,0,0"
                     Orientation="Vertical" IsVisible="False">
             <TextBox Name="CmdInput" KeyDown="OnCmdInputKeyDown"
+                     AutomationProperties.Name="Командная строка"
                      PlaceholderText="Команда: cd, pwd, dir, echo или внешняя программа…" />
             <TextBox Name="CmdOutput" IsReadOnly="True" Height="110" Margin="0,4,0,0"
+                     AutomationProperties.Name="Вывод командной строки"
                      AcceptsReturn="True" TextWrapping="Wrap"
                      FontFamily="Consolas" />
         </StackPanel>
@@ -128,21 +132,27 @@
             <DockPanel Grid.Column="0">
                 <!-- Диски (Ctrl+PgUp/PgDn переключают диск активной панели) -->
                 <ComboBox Name="LeftDrives" DockPanel.Dock="Top" Width="170"
+                          AutomationProperties.Name="Диски левой панели"
                           SelectionChanged="OnDrivesSelectionChanged" />
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4">
-                    <TextBox Name="LeftPathBox" PlaceholderText="Путь..." MinWidth="200"
+                    <TextBox Name="LeftPathBox" AutomationProperties.Name="Путь левой панели"
+                             PlaceholderText="Путь..." MinWidth="200"
                              KeyDown="OnPathKeyDown" />
-                    <Button Content="…" Click="OnBrowseLeft" />
+                    <Button Content="…" Click="OnBrowseLeft"
+                            AutomationProperties.Name="Выбрать каталог левой панели" />
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
-                    <TextBox Name="LeftFilterBox" PlaceholderText="Фильтр (Ctrl+H)..." MinWidth="200" />
-                    <CheckBox Name="LeftHiddenCheck" Content="Скрытые" VerticalAlignment="Center" />
+                    <TextBox Name="LeftFilterBox" AutomationProperties.Name="Фильтр левой панели"
+                             PlaceholderText="Фильтр (Ctrl+H)..." MinWidth="200" />
+                    <CheckBox Name="LeftHiddenCheck" Content="Скрытые" VerticalAlignment="Center"
+                              AutomationProperties.Name="Показывать скрытые файлы (левая панель)" />
                 </StackPanel>
 
                 <!-- Заголовки и шаблоны столбцов строятся кодом из ColumnLayout -->
                 <Grid Name="LeftHeaderGrid" DockPanel.Dock="Top" Margin="0,4,0,2" />
 
                 <ListBox Name="LeftList"
+                         AutomationProperties.Name="Файлы левой панели"
                          SelectionMode="Multiple"
                          PointerPressed="OnListPointerPressed"
                          KeyDown="OnListKeyDown" />
@@ -153,20 +163,26 @@
             <!-- Правая панель -->
             <DockPanel Grid.Column="2">
                 <ComboBox Name="RightDrives" DockPanel.Dock="Top" Width="170"
+                          AutomationProperties.Name="Диски правой панели"
                           SelectionChanged="OnDrivesSelectionChanged" />
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4">
-                    <TextBox Name="RightPathBox" PlaceholderText="Путь..." MinWidth="200"
+                    <TextBox Name="RightPathBox" AutomationProperties.Name="Путь правой панели"
+                             PlaceholderText="Путь..." MinWidth="200"
                              KeyDown="OnPathKeyDown" />
-                    <Button Content="…" Click="OnBrowseRight" />
+                    <Button Content="…" Click="OnBrowseRight"
+                            AutomationProperties.Name="Выбрать каталог правой панели" />
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
-                    <TextBox Name="RightFilterBox" PlaceholderText="Фильтр (Ctrl+H)..." MinWidth="200" />
-                    <CheckBox Name="RightHiddenCheck" Content="Скрытые" VerticalAlignment="Center" />
+                    <TextBox Name="RightFilterBox" AutomationProperties.Name="Фильтр правой панели"
+                             PlaceholderText="Фильтр (Ctrl+H)..." MinWidth="200" />
+                    <CheckBox Name="RightHiddenCheck" Content="Скрытые" VerticalAlignment="Center"
+                              AutomationProperties.Name="Показывать скрытые файлы (правая панель)" />
                 </StackPanel>
 
                 <Grid Name="RightHeaderGrid" DockPanel.Dock="Top" Margin="0,4,0,2" />
 
                 <ListBox Name="RightList"
+                         AutomationProperties.Name="Файлы правой панели"
                          SelectionMode="Multiple"
                          PointerPressed="OnListPointerPressed"
                          KeyDown="OnListKeyDown" />
