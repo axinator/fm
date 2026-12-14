@@ -47,6 +47,17 @@ public sealed record AdvancedSearchOptions
 
     /// <summary>Кодировка для чтения файлов при поиске по содержимому; null — автоопределение.</summary>
     public Encoding? Encoding { get; init; }
+
+    // ─── Фильтры по метаданным (SRCH-04) ─────────────────────────────
+
+    /// <summary>Нижняя граница даты изменения (включительно); null — без ограничения.</summary>
+    public DateTimeOffset? ModifiedAfter { get; init; }
+
+    /// <summary>Верхняя граница даты изменения (включительно); null — без ограничения.</summary>
+    public DateTimeOffset? ModifiedBefore { get; init; }
+
+    /// <summary>Если задано — искать только элементы с этим атрибутом (например ReadOnly).</summary>
+    public System.IO.FileAttributes? Attribute { get; init; }
 }
 
 /// <summary>Результат расширенного поиска с дополнительной информацией
@@ -261,6 +272,15 @@ public sealed class AdvancedSearchService
                 {
                     if (!options.ShowHidden && e.IsHidden) continue;
                     if (!e.IsDirectory && e.Size < options.MinSize) continue;
+
+                    // SRCH-04: фильтры по метаданным (даты изменения, атрибут)
+                    if (options.ModifiedAfter is { } after && e.Modified < after.LocalDateTime)
+                        continue;
+                    if (options.ModifiedBefore is { } before && e.Modified > before.LocalDateTime)
+                        continue;
+                    if (options.Attribute is { } attr && (e.Attributes & attr) == 0)
+                        continue;
+
                     if (options.Subdirectories && e.IsDirectory)
                         queue.Push(e.FullPath);
                     result.Add((e, dir));

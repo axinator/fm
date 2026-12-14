@@ -42,6 +42,12 @@ public sealed class SearchProfile
     /// <summary>Кодировка чтения файлов (имя, например «utf-8»); null — автоопределение.</summary>
     public string? EncodingName { get; set; }
 
+    /// <summary>Нижняя граница даты изменения (ISO-8601); null — без ограничения (SRCH-04).</summary>
+    public string? ModifiedAfter { get; set; }
+
+    /// <summary>Верхняя граница даты изменения (ISO-8601); null — без ограничения (SRCH-04).</summary>
+    public string? ModifiedBefore { get; set; }
+
     /// <summary>Копия профиля.</summary>
     public SearchProfile Clone() => new()
     {
@@ -56,6 +62,8 @@ public sealed class SearchProfile
         ContentText = ContentText,
         CaseSensitive = CaseSensitive,
         EncodingName = EncodingName,
+        ModifiedAfter = ModifiedAfter,
+        ModifiedBefore = ModifiedBefore,
     };
 
     /// <summary>Создаёт параметры поиска из профиля.</summary>
@@ -70,6 +78,8 @@ public sealed class SearchProfile
         ContentText = ContentText,
         CaseSensitive = CaseSensitive,
         Encoding = EncodingName is null ? null : SafeEncoding(EncodingName),
+        ModifiedAfter = ParseDate(ModifiedAfter),
+        ModifiedBefore = ParseDate(ModifiedBefore),
     };
 
     /// <summary>Создаёт профиль из параметров поиска и корня.</summary>
@@ -86,7 +96,13 @@ public sealed class SearchProfile
         ContentText = options.ContentText,
         CaseSensitive = options.CaseSensitive,
         EncodingName = options.Encoding?.WebName,
+        ModifiedAfter = options.ModifiedAfter?.ToString("O"),
+        ModifiedBefore = options.ModifiedBefore?.ToString("O"),
     };
+
+    private static DateTimeOffset? ParseDate(string? text)
+        => string.IsNullOrWhiteSpace(text) ? null
+            : DateTimeOffset.TryParse(text, out var d) ? d : null;
 
     private static Encoding? SafeEncoding(string name)
     {

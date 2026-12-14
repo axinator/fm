@@ -74,6 +74,8 @@ public sealed class SearchDialog : Window
         private readonly CheckBox _subdirs = new() { Content = "В подкаталогах", IsChecked = true };
         private readonly CheckBox _hidden = new() { Content = "Скрытые файлы" };
         private readonly TextBox _minSize = new() { Text = "0", MinWidth = 70 };
+        private readonly TextBox _dateFrom = new() { MinWidth = 90, Watermark = "ГГГГ-ММ-ДД" };
+        private readonly TextBox _dateTo = new() { MinWidth = 90, Watermark = "ГГГГ-ММ-ДД" };
         private readonly ListBox _results = new() { MinHeight = 240 };
         private readonly List<AdvancedSearchHit> _hits = [];
         private readonly TextBlock _status = new() { Margin = new Thickness(0, 6, 0, 0) };
@@ -160,6 +162,8 @@ public sealed class SearchDialog : Window
             Subdirectories = _subdirs.IsChecked == true,
             ShowHidden = _hidden.IsChecked == true,
             MinSize = ParseMinSize(),
+            ModifiedAfter = ParseDate(_dateFrom),
+            ModifiedBefore = ParseDate(_dateTo),
             ContentText = _mode == SearchMode.ByContent
                 ? (string.IsNullOrWhiteSpace(_content.Text) ? null : _content.Text)
                 : null,
@@ -277,6 +281,14 @@ public sealed class SearchDialog : Window
             row4.Children.Add(_minSize);
             form.Children.Add(row4);
 
+            // Ряд 5: фильтры по дате изменения (SRCH-04)
+            var row5 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row5.Children.Add(new TextBlock { Text = "Изменён с:", VerticalAlignment = VerticalAlignment.Center });
+            row5.Children.Add(_dateFrom);
+            row5.Children.Add(new TextBlock { Text = "по:", VerticalAlignment = VerticalAlignment.Center });
+            row5.Children.Add(_dateTo);
+            form.Children.Add(row5);
+
             var header = new TextBlock
             {
                 Text = _mode switch
@@ -363,6 +375,10 @@ public sealed class SearchDialog : Window
         /// <summary>Читает минимальный размер из поля (0 при ошибке).</summary>
         private long ParseMinSize()
             => long.TryParse(_minSize.Text, out var v) && v >= 0 ? v : 0;
+
+        /// <summary>Читает дату из поля «ГГГГ-ММ-ДД» (null при ошибке/пусто, SRCH-04).</summary>
+        private static DateTimeOffset? ParseDate(TextBox box)
+            => DateTimeOffset.TryParse(box.Text?.Trim(), out var d) ? d : null;
 
         /// <summary>Возвращает выбранную кодировку или null (авто).</summary>
         private Encoding? SelectedEncoding()
