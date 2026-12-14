@@ -52,6 +52,16 @@ public partial class MainWindow : Window
     /// <summary>Менеджер плагинов (этап 16): загрузки из каталога plugins/ рядом с exe.</summary>
     private readonly FiFM.Core.Plugins.PluginManager _plugins = new();
 
+    /// <summary>Реестр горячих клавиш (UI-03): переопределения и пресеты.</summary>
+    private readonly HotkeyRegistry _hotkeys = new();
+
+    /// <summary>Кэш отражённых свойств-команд MainViewModel для сбороки привязок.</summary>
+    private static readonly System.Reflection.PropertyInfo[] CommandProperties =
+    [
+        .. typeof(MainViewModel).GetProperties()
+            .Where(p => p.CanRead && typeof(System.Windows.Input.ICommand).IsAssignableFrom(p.PropertyType)),
+    ];
+
     /// <summary>Формат переносимых данных: массив путей FiFM (внутрипроцессный).</summary>
     private static readonly DataFormat<string[]> FiFMPathsFormat =
         DataFormat.CreateInProcessFormat<string[]>("FiFM/Paths");
@@ -89,6 +99,12 @@ public partial class MainWindow : Window
         _vm.OpenPluginsDialog = ShowPluginsDialog;
         _vm.ToggleCommandBar = ToggleCommandBar;
         _vm.OpenCommandPaletteDialog = ShowCommandPaletteDialog;
+        _vm.OpenHotkeysDialog = ShowHotkeysDialog;
+
+        // Горячие клавиши (UI-03): переопределения из конфига + динамическая
+        // сборка привязок окна из реестра (замещает статические KeyBindings)
+        _hotkeys.ImportOverrides(_vm.Config.HotkeyOverrides);
+        RebuildKeyBindings();
 
         // Плагины из каталога plugins/ рядом с исполняемым файлом (этап 16)
         try
@@ -1252,4 +1268,55 @@ public partial class MainWindow : Window
 
     /// <summary>Обработчик пункта меню «Выход» (конфигурация сохранится в Closing).</summary>
     private void OnExitClicked(object? sender, RoutedEventArgs e) => Close();
+
+    /// <summary>
+    /// Пересобрать привязки клавиш окна из реестра горячих клавиш (UI-03).
+    /// Жесты разбираются KeyGesture.Parse; некорректные жесты и команды,
+    /// отсутствующие в MainViewModel, пропускаются (деградация без сбоя).
+    /// </summary>
+    private void RebuildKeyBindings()
+    {
+        KeyBindings.Clear();
+        foreach (var binding in _hotkeys.Current)
+        {
+            if (string.IsNullOrWhiteSpace(binding.Gesture))
+                continue;
+
+            // Найти команду MainViewModel по идентификатору из реестра
+            var prop = CommandProperties.FirstOrDefault(
+                p => string.Equals(p.Name, binding.CommandId, StringComparison.Ordinal));
+            if (prop?.GetValue(_vm) is not System.Windows.Input.ICommand command)
+                continue;
+
+            KeyGesture gesture;
+            try
+            {
+                gesture = KeyGesture.Parse(binding.Gesture);
+            }
+            catch (ArgumentException)
+            {
+                continue; // некорректный жест — пропускаем привязку
+            }
+
+            KeyBindings.Add(new KeyBinding { Gesture = gesture, Command = command });
+        }
+    }
+
+    /// <summary>
+    /// Диалог «Горячие клавиши…» (UI-03): переназначение жестов, конфликты,
+    /// пресеты. После применения — сохранение в конфигурацию и пересборка
+    /// привязок окна.
+    /// </summary>
+    private async void ShowHotkeysDialog()
+    {
+        var dialog = new HotkeysDialog(_hotkeys);
+        var applied = await dialog.ShowDialog<bool>(this);
+        if (applied)
+        {
+            // Сохранить переопределения в конфигурацию и пересобрать привязки
+            _vm.Config.HotkeyOverrides = _hotkeys.ExportOverrides();
+            _vm.CaptureConfig();
+            RebuildKeyBindings();
+        }
+    }
 }

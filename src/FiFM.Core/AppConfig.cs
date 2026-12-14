@@ -105,6 +105,10 @@ public sealed class AppConfig
 
     /// <summary>Пользовательские команды палитры (CMD-03): имя + шаблон с плейсхолдерами.</summary>
     public List<UserCommandEntry> UserCommands { get; set; } = [];
+
+    /// <summary>Переопределения горячих клавиш (id команды → жест, UI-03).</summary>
+    public Dictionary<string, string> HotkeyOverrides { get; set; } = new(StringComparer.Ordinal);
+
     /// <summary>Глубокая копия конфигурации (для редактирования в диалоге).</summary>
     public AppConfig Clone() => new()
     {
@@ -130,6 +134,7 @@ public sealed class AppConfig
         Tabs = Tabs.Select(t => t.Clone()).ToList(),
         ActiveTabIndex = ActiveTabIndex,
         RemoteConnections = RemoteConnections.Select(r => r.Clone()).ToList(),
+        HotkeyOverrides = new Dictionary<string, string>(HotkeyOverrides, StringComparer.Ordinal),
     };
 }
 

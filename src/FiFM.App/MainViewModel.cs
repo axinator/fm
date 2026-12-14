@@ -264,6 +264,8 @@ public sealed class MainViewModel
     /// <summary>Открыть палитру пользовательских команд (F12, CMD-03); устанавливается окном.</summary>
     public Action? OpenCommandPaletteDialog { get; set; }
 
+    /// <summary>Открыть редактор горячих клавиш (UI-03, Ctrl+Shift+K); устанавливается окном.</summary>
+    public Action? OpenHotkeysDialog { get; set; }
     /// <summary>Оболочка командной строки (CMD-01): история команд и выполнение.</summary>
     public CommandShell Shell { get; } = new();
 
@@ -554,6 +556,9 @@ public sealed class MainViewModel
 
     /// <summary>Открыть палитру пользовательских команд (F12, CMD-03).</summary>
     public ICommand OpenCommandPaletteCommand => new RelayCommand(() => OpenCommandPaletteDialog?.Invoke());
+
+    /// <summary>Редактор горячих клавиш и пресеты (UI-03, Ctrl+Shift+K).</summary>
+    public ICommand HotkeysCommand => new RelayCommand(() => OpenHotkeysDialog?.Invoke());
 
     /// <summary>
     /// Контекст активной панели для плейсхолдеров команд (CMD-06):
