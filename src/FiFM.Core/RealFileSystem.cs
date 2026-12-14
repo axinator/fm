@@ -97,8 +97,16 @@ public sealed class RealFileSystem : IFileSystem
     public void Move(string source, string dest, bool overwrite) => File.Move(source, dest, overwrite);
 
     /// <inheritdoc />
+    /// <remarks>
+    /// OPS-10: после копирования сохраняются даты/время источника
+    /// (запись и доступ), иначе синхронизация по времени считает файлы
+    /// разные после каждого копирования.
+    /// </remarks>
     public void CopyFile(string sourceFile, string destFile, bool overwrite)
-        => File.Copy(sourceFile, destFile, overwrite);
+    {
+        File.Copy(sourceFile, destFile, overwrite);
+        RestoreTimes(sourceFile, destFile);
+    }
 
     /// <inheritdoc />
     public void CopyDirectory(string sourceDir, string destDir, bool overwrite)
@@ -106,11 +114,34 @@ public sealed class RealFileSystem : IFileSystem
         Directory.CreateDirectory(destDir);
         foreach (var file in Directory.GetFiles(sourceDir))
         {
-            File.Copy(file, Path.Combine(destDir, Path.GetFileName(file)), overwrite);
+            var destFile = Path.Combine(destDir, Path.GetFileName(file));
+            File.Copy(file, destFile, overwrite);
+            RestoreTimes(file, destFile);
         }
         foreach (var dir in Directory.GetDirectories(sourceDir))
         {
             CopyDirectory(dir, Path.Combine(destDir, Path.GetFileName(dir)), overwrite);
+        }
+        // Даты каталога восстанавливаем после наполнения содержимым
+        RestoreTimes(sourceDir, destDir);
+    }
+
+    /// <summary>
+    /// OPS-10: переносит даты записи и доступа с источника на приёмник.
+    /// На платформах без поддержки дат (редкие ФС) ошибка игнорируется —
+    /// копирование уже успешно.
+    /// </summary>
+    private static void RestoreTimes(string source, string dest)
+    {
+        try
+        {
+            var times = File.GetLastWriteTimeUtc(source);
+            File.SetLastWriteTimeUtc(dest, times);
+            File.SetLastAccessTimeUtc(dest, File.GetLastAccessTimeUtc(source));
+        }
+        catch (Exception ex) when (ex is PlatformNotSupportedException or IOException or UnauthorizedAccessException)
+        {
+            // Платформа не поддерживает даты — не считаем копирование ошибкой
         }
     }
 

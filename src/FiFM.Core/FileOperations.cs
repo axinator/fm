@@ -255,6 +255,34 @@ public sealed class FileOperations
                 target = new CountingStream(stream, n => byteProgress(new OperationProgress(n, totalSize, Path.GetFileName(destPath))));
             source.CopyTo(target, CopyBufferSize);
         }, overwrite);
+
+        // OPS-10: переносим дату изменения источника на приёмник,
+        // если обе ФС её поддерживают (без этого даты при копировании
+        // между панелями теряются).
+        PreserveWriteTime(sourceFs, sourcePath, destFs, destPath);
+    }
+
+    /// <summary>
+    /// OPS-10: копирует дату изменения источника в приёмник, если обе ФС
+    /// объявляют поддержку <see cref="FsCapabilityKind.FileTimes"/>.
+    /// Ошибки ФС игнорируются: само копирование уже успешно.
+    /// </summary>
+    public static void PreserveWriteTime(IFileSystem sourceFs, string sourcePath,
+        IFileSystem destFs, string destPath)
+    {
+        if (!sourceFs.Capabilities.Has(FsCapabilityKind.FileTimes) ||
+            !destFs.Capabilities.Has(FsCapabilityKind.FileTimes))
+            return;
+        try
+        {
+            var write = sourceFs.GetFileTimes(sourcePath).LastWrite;
+            if (write == DateTime.MinValue) return;
+            destFs.SetFileTimes(destPath, null, null, write);
+        }
+        catch (Exception ex) when (ex is NotSupportedException or IOException or UnauthorizedAccessException)
+        {
+            // Дата не переносится — не считаем копирование ошибкой
+        }
     }
 
     /// <summary>Поток-счётчик: передаёт запись дальше и сообщает накоплено байт.</summary>

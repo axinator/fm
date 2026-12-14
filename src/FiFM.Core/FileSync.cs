@@ -192,15 +192,34 @@ public sealed class FileSyncExecutor
 
             if (ReferenceEquals(sourceFs, destFs))
             {
-                // Одна ФС — обычное копирование
+                // Одна ФС — обычное копирование (даты переносит сам провайдер)
                 sourceFs.CopyFile(source, dest, overwrite: true);
             }
             else
             {
                 // Разные ФС (SYNC-04) — потоковое копирование без буферизации всего файла
-                using var src = sourceFs.OpenRead(source);
-                using var dst = destFs.OpenWrite(dest);
-                src.CopyTo(dst);
+                // OPS-10: дату читаем ДО записи, применяем ПОСЛЕ (приёмник
+                // должен уже содержать файл для SetFileTimes)
+                var write = sourceFs.Capabilities.Has(FsCapabilityKind.FileTimes)
+                    ? sourceFs.GetFileTimes(source).LastWrite
+                    : DateTime.MinValue;
+                using (var src = sourceFs.OpenRead(source))
+                using (var dst = destFs.OpenWrite(dest))
+                {
+                    src.CopyTo(dst);
+                }
+                if (write != DateTime.MinValue &&
+                    destFs.Capabilities.Has(FsCapabilityKind.FileTimes))
+                {
+                    try
+                    {
+                        destFs.SetFileTimes(dest, null, null, write);
+                    }
+                    catch (NotSupportedException)
+                    {
+                        // Дата не переносится — не считаем синхронизацию ошибкой
+                    }
+                }
             }
         }
     }
