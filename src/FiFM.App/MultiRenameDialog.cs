@@ -18,6 +18,13 @@ public sealed class MultiRenameDialog : Window
 
     private readonly TextBox _template = new() { Text = "{n}", MinWidth = 320 };
     private readonly TextBox _startNumber = new() { Text = "1", MinWidth = 60 };
+    private readonly TextBox _numberWidth = new() { Text = "0", MinWidth = 40 };
+    private readonly TextBox _numberStep = new() { Text = "1", MinWidth = 40 };
+    private readonly TextBox _searchText = new() { MinWidth = 120, PlaceholderText = "Найти" };
+    private readonly TextBox _replaceText = new() { MinWidth = 120, PlaceholderText = "Заменить на" };
+    private readonly CheckBox _regexCheck = new() { Content = "Регулярное выражение" };
+    private readonly CheckBox _caseCheck = new() { Content = "Учитывать регистр" };
+    private readonly ComboBox _numbering = new();
     private readonly TextBlock _errorText = new() { Foreground = Avalonia.Media.Brushes.OrangeRed };
     private readonly ObservableCollection<string> _preview = new();
     private readonly ListBox _previewList = new();
@@ -37,12 +44,38 @@ public sealed class MultiRenameDialog : Window
 
         _template.TextChanged += (_, _) => RebuildPlan();
         _startNumber.TextChanged += (_, _) => RebuildPlan();
+        _numberWidth.TextChanged += (_, _) => RebuildPlan();
+        _numberStep.TextChanged += (_, _) => RebuildPlan();
+        _searchText.TextChanged += (_, _) => RebuildPlan();
+        _replaceText.TextChanged += (_, _) => RebuildPlan();
+        _regexCheck.IsCheckedChanged += (_, _) => RebuildPlan();
+        _caseCheck.IsCheckedChanged += (_, _) => RebuildPlan();
+
+        _numbering.ItemsSource = new[] { "По возрастанию", "По убыванию" };
+        _numbering.SelectedIndex = 0;
+        _numbering.SelectionChanged += (_, _) => RebuildPlan();
 
         var form = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         form.Children.Add(new TextBlock { Text = "Шаблон:", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
         form.Children.Add(_template);
         form.Children.Add(new TextBlock { Text = "Старт №:", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
         form.Children.Add(_startNumber);
+        form.Children.Add(new TextBlock { Text = "Ширина №:", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+        form.Children.Add(_numberWidth);
+        form.Children.Add(new TextBlock { Text = "Шаг №:", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+        form.Children.Add(_numberStep);
+
+        // Правила поиска-и-замены (META-05)
+        var replaceForm = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        replaceForm.Children.Add(new TextBlock { Text = "Замена:", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+        replaceForm.Children.Add(_searchText);
+        replaceForm.Children.Add(_replaceText);
+        replaceForm.Children.Add(_regexCheck);
+        replaceForm.Children.Add(_caseCheck);
+
+        var numberingForm = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        numberingForm.Children.Add(new TextBlock { Text = "Нумерация:", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+        numberingForm.Children.Add(_numbering);
 
         var apply = new Button { Content = "Переименовать", MinWidth = 120 };
         apply.Click += (_, _) => ApplyPlan();
@@ -59,8 +92,10 @@ public sealed class MultiRenameDialog : Window
         buttons.Children.Add(cancel);
 
         var panel = new StackPanel { Spacing = 10, Margin = new Thickness(14) };
-        panel.Children.Add(new TextBlock { Text = "Токены: {n} — номер, {name} — имя, {ext} — расширение." });
+        panel.Children.Add(new TextBlock { Text = "Токены: {n} — номер, {name} — имя, {ext} — расширение, {y}/{m}/{d}/{y4} — дата изменения." });
         panel.Children.Add(form);
+        panel.Children.Add(replaceForm);
+        panel.Children.Add(numberingForm);
         panel.Children.Add(_previewList);
         panel.Children.Add(_errorText);
         panel.Children.Add(buttons);
@@ -80,7 +115,25 @@ public sealed class MultiRenameDialog : Window
             : _vm.Active.Model.Entries;
 
         if (!int.TryParse(_startNumber.Text, out var start) || start < 0) start = 1;
-        var result = MultiRenamePlanner.Build(files, _template.Text ?? "", start);
+        var width = int.TryParse(_numberWidth.Text, out var w) && w > 0 ? w : 0;
+        var step = int.TryParse(_numberStep.Text, out var s) && s != 0 ? s : 1;
+        var rules = new List<SearchReplaceRule>();
+        var search = _searchText.Text;
+        if (!string.IsNullOrEmpty(search))
+            rules.Add(new SearchReplaceRule(
+                search,
+                _replaceText.Text ?? string.Empty,
+                _caseCheck.IsChecked == true,
+                _regexCheck.IsChecked == true));
+        var options = new MultiRenameOptions
+        {
+            StartNumber = start,
+            NumberWidth = width,
+            NumberStep = step,
+            Numbering = _numbering.SelectedIndex == 1 ? NumberingMode.Reverse : NumberingMode.Forward,
+            SearchReplace = rules,
+        };
+        var result = MultiRenamePlanner.Build(files, _template.Text ?? "", options);
         _plan = result.Plan;
 
         foreach (var item in result.Plan)

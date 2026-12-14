@@ -119,4 +119,130 @@ public class MultiRenamePlannerTests : TempDirFixture
         Assert.False(result.Succeeded);
         Assert.NotEmpty(result.Errors);
     }
+
+    // ─── META-05: расширенные возможности ────────────────────────────────
+
+    [Fact]
+    public void Build_NumberWidth_PadsNumber()
+    {
+        var files = new[] { Entry("a.txt", "/d/a.txt"), Entry("b.txt", "/d/b.txt") };
+        var options = new MultiRenameOptions { StartNumber = 7, NumberWidth = 3 };
+
+        var result = MultiRenamePlanner.Build(files, "{n}", options);
+
+        Assert.Equal("007", result.Plan[0].NewName);
+        Assert.Equal("008", result.Plan[1].NewName);
+    }
+
+    [Fact]
+    public void Build_NumberStep_AppliesStep()
+    {
+        var files = new[] { Entry("a.txt", "/d/a.txt"), Entry("b.txt", "/d/b.txt") };
+        var options = new MultiRenameOptions { StartNumber = 1, NumberStep = 2 };
+
+        var result = MultiRenamePlanner.Build(files, "{n}", options);
+
+        Assert.Equal("1", result.Plan[0].NewName);
+        Assert.Equal("3", result.Plan[1].NewName);
+    }
+
+    [Fact]
+    public void Build_ReverseNumbering_CountsBackwards()
+    {
+        var files = new[] { Entry("a.txt", "/d/a.txt"), Entry("b.txt", "/d/b.txt") };
+        var options = new MultiRenameOptions { StartNumber = 10, Numbering = NumberingMode.Reverse };
+
+        var result = MultiRenamePlanner.Build(files, "{n}", options);
+
+        // Reverse: первый файл получает наибольший номер (10), второй — 9
+        Assert.Equal("10", result.Plan[0].NewName);
+        Assert.Equal("9", result.Plan[1].NewName);
+    }
+
+    [Fact]
+    public void Build_SearchReplace_LiteralAndCaseInsensitive()
+    {
+        var files = new[] { Entry("ОтЧет.TXT", "/d/a") };
+        var options = new MultiRenameOptions
+        {
+            SearchReplace = [new SearchReplaceRule("ОТЧЕТ", "REPORT")],
+        };
+
+        var result = MultiRenamePlanner.Build(files, "{name}", options);
+
+        // По умолчанию регистр не учитывается
+        Assert.Equal("REPORT", result.Plan[0].NewName);
+    }
+
+    [Fact]
+    public void Build_SearchReplace_CaseSensitive_DoesNotMatch()
+    {
+        var files = new[] { Entry("отчет.txt", "/d/a") };
+        var options = new MultiRenameOptions
+        {
+            SearchReplace = [new SearchReplaceRule("ОТЧЕТ", "REPORT", CaseSensitive: true)],
+        };
+
+        var result = MultiRenamePlanner.Build(files, "{name}", options);
+
+        // Регистр не совпал — имя осталось прежним (без изменения)
+        Assert.Equal("отчет", result.Plan[0].NewName);
+    }
+
+    [Fact]
+    public void Build_SearchReplace_Regex_Applies()
+    {
+        var files = new[] { Entry("img_001.png", "/d/a") };
+        var options = new MultiRenameOptions
+        {
+            SearchReplace = [new SearchReplaceRule("img_(\\d+)", "photo_$1", UseRegex: true)],
+        };
+
+        var result = MultiRenamePlanner.Build(files, "{name}", options);
+
+        Assert.Equal("photo_001", result.Plan[0].NewName);
+    }
+
+    [Fact]
+    public void Build_SearchReplace_InvalidRegex_LeavesNameUnchanged()
+    {
+        var files = new[] { Entry("a.txt", "/d/a") };
+        var options = new MultiRenameOptions
+        {
+            SearchReplace = [new SearchReplaceRule("[unclosed", "x", UseRegex: true)],
+        }
+        ;
+
+        var result = MultiRenamePlanner.Build(files, "{name}", options);
+
+        // Некорректный regex не роняет построение — имя без изменений
+        Assert.Equal("a", result.Plan[0].NewName);
+    }
+
+    [Fact]
+    public void Build_DateTokens_UseModifiedTime()
+    {
+        var modified = new DateTime(2024, 5, 17, 12, 0, 0, DateTimeKind.Utc);
+        var files = new[]
+        {
+            new FileEntry { FullPath = "/d/a.txt", Name = "a.txt", Modified = modified },
+        };
+
+        var result = MultiRenamePlanner.Build(files, "{y4}-{m}-{d}_{name}");
+
+        Assert.Equal("2024-05-17_a", result.Plan[0].NewName);
+    }
+
+    [Fact]
+    public void Build_InvalidOptions_ReportsErrors()
+    {
+        var files = new[] { Entry("a.txt", "/d/a.txt") };
+        var options = new MultiRenameOptions { StartNumber = -1, NumberStep = 0 };
+
+        var result = MultiRenamePlanner.Build(files, "{n}", options);
+
+        Assert.Empty(result.Plan);
+        Assert.Contains(result.Errors, e => e.Contains("начальный номер", StringComparison.OrdinalIgnoreCase)
+            || e.Contains("шаг", StringComparison.OrdinalIgnoreCase));
+    }
 }
