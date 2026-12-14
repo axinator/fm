@@ -701,9 +701,17 @@ public partial class MainWindow : Window
         if (paths.Count == 0) return;
 
         _dragCandidate = null; // один перенос за нажатие
-        // Формируем перенос данных (массив путей) и запускаем системный перенос
+        // Формируем перенос данных (массив путей) и запускаем системный перенос.
+        // Свой формат — для панелей FiFM; стандартные payload — для внешних
+        // приложений (текст и text/uri-list, OS-02)
         var transfer = new DataTransfer();
         transfer.Add(DataTransferItem.Create(FiFMPathsFormat, paths.ToArray()));
+        transfer.Add(DataTransferItem.Create(
+            DataFormat.CreateStringPlatformFormat(ExternalDragData.UriListFormat),
+            ExternalDragData.BuildUriList(paths)));
+        transfer.Add(DataTransferItem.Create(
+            DataFormat.CreateStringPlatformFormat("text/plain"),
+            ExternalDragData.BuildPlainText(paths)));
         _ = DragDrop.DoDragDropAsync(_dragPressedArgs, transfer, DragDropEffects.Copy | DragDropEffects.Move);
         _dragPressedArgs = null;
     }
