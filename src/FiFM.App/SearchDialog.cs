@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Platform.Storage;
 using FiFM.Core;
 
 namespace FiFM.App;
@@ -20,6 +21,7 @@ public sealed class SearchDialog : Window
     private readonly FileOperations _ops;
     private readonly AdvancedSearchService _search;
     private readonly LauncherService _launcher = new(new SystemProcessStarter());
+    private readonly SearchProfileStore _profiles;
 
     public SearchDialog(MainViewModel vm, FileOperations ops)
     {
@@ -29,6 +31,10 @@ public sealed class SearchDialog : Window
         // работает и для удалённых (FTP/SFTP), и для архивных панелей
         _search = new AdvancedSearchService(vm.Active.FileSystem);
 
+        // SRCH-02: профили поиска из конфигурации
+        _profiles = new SearchProfileStore();
+        _profiles.LoadFromJson(vm.Config.SearchProfilesJson);
+
         Title = "Поиск файлов (Alt+F7)";
         Width = 760;
         Height = 620;
@@ -36,12 +42,15 @@ public sealed class SearchDialog : Window
 
         var root = vm.Active.CurrentPath;
         var tabs = new TabControl();
-        tabs.Items.Add(new SearchPane(this, SearchMode.ByName, vm, ops, _search, _launcher, root).Build());
-        tabs.Items.Add(new SearchPane(this, SearchMode.ByContent, vm, ops, _search, _launcher, root).Build());
-        tabs.Items.Add(new SearchPane(this, SearchMode.Duplicates, vm, ops, _search, _launcher, root).Build());
+        tabs.Items.Add(new SearchPane(this, SearchMode.ByName, vm, ops, _search, _launcher, root, _profiles).Build());
+        tabs.Items.Add(new SearchPane(this, SearchMode.ByContent, vm, ops, _search, _launcher, root, _profiles).Build());
+        tabs.Items.Add(new SearchPane(this, SearchMode.Duplicates, vm, ops, _search, _launcher, root, _profiles).Build());
 
         Content = tabs;
     }
+
+    /// <summary>Сохраняет профили в конфигурацию (вызывается после закрытия поиска).</summary>
+    public void PersistProfiles() => _vm.Config.SearchProfilesJson = _profiles.SaveToJson();
 
     /// <summary>
     /// Панель одного режима поиска: параметры, список результатов,
@@ -68,10 +77,13 @@ public sealed class SearchDialog : Window
         private readonly ListBox _results = new() { MinHeight = 240 };
         private readonly List<AdvancedSearchHit> _hits = [];
         private readonly TextBlock _status = new() { Margin = new Thickness(0, 6, 0, 0) };
+        private readonly ComboBox _profileBox = new() { MinWidth = 180 };
+        private readonly SearchProfileStore _profiles;
 
         public SearchPane(
             Window parent, SearchMode mode, MainViewModel vm, FileOperations ops,
-            AdvancedSearchService search, LauncherService launcher, string rootPath)
+            AdvancedSearchService search, LauncherService launcher, string rootPath,
+            SearchProfileStore profiles)
         {
             _parent = parent;
             _mode = mode;
@@ -79,6 +91,7 @@ public sealed class SearchDialog : Window
             _ops = ops;
             _search = search;
             _launcher = launcher;
+            _profiles = profiles;
             _root = new TextBox { Text = rootPath, MinWidth = 300 };
 
             _results.DoubleTapped += (_, _) => OpenSelected();
@@ -88,6 +101,117 @@ public sealed class SearchDialog : Window
             };
 
             BuildEncodingOptions();
+            _profileBox.SelectionChanged += (_, _) => ApplySelectedProfile();
+        }
+
+        /// <summary>Перезаполняет список сохранённых профилей (SRCH-02).</summary>
+        private void RefreshProfileBox(string? selectedName = null)
+        {
+            _profileBox.Items.Clear();
+            _profileBox.Items.Add(new ProfileItem(null, "— не выбран —"));
+            foreach (var p in _profiles.Profiles)
+                _profileBox.Items.Add(new ProfileItem(p, p.Name));
+            var index = selectedName is null
+                ? 0
+                : _profileBox.Items.Cast<ProfileItem>().ToList().FindIndex(i => i.Profile?.Name == selectedName);
+            _profileBox.SelectedIndex = index >= 0 ? index : 0;
+        }
+
+        /// <summary>Применяет выбранный профиль к полям формы (SRCH-02).</summary>
+        private void ApplySelectedProfile()
+        {
+            var profile = (_profileBox.SelectedItem as ProfileItem)?.Profile;
+            if (profile is null) return;
+
+            _mask.Text = profile.Mask;
+            _regex.IsChecked = profile.UseRegex;
+            _content.Text = profile.ContentText ?? string.Empty;
+            _caseSensitive.IsChecked = profile.CaseSensitive;
+            _subdirs.IsChecked = profile.Subdirectories;
+            _hidden.IsChecked = profile.ShowHidden;
+            _minSize.Text = profile.MinSize.ToString();
+            if (!string.IsNullOrEmpty(profile.Root))
+                _root.Text = profile.Root;
+        }
+
+        /// <summary>Сохраняет текущие параметры поиска как профиль (SRCH-02).</summary>
+        private void SaveAsProfile()
+        {
+            var name = $"{HeaderText()} {DateTime.Now:HH:mm:ss}";
+            var profile = SearchProfile.FromOptions(name, (_root.Text ?? "").Trim(), CollectOptions());
+            var result = _profiles.Add(profile);
+            if (!result.Succeeded)
+            {
+                _status.Text = string.Join("; ", result.Errors);
+                return;
+            }
+
+            // профиль с именем текущего режима — обновляем список
+            RefreshProfileBox(name);
+            _status.Text = $"Профиль «{name}» сохранён";
+        }
+
+        /// <summary>Собирает параметры поиска из полей формы.</summary>
+        private AdvancedSearchOptions CollectOptions() => new()
+        {
+            Mode = _mode,
+            Mask = string.IsNullOrWhiteSpace(_mask.Text) ? "*" : _mask.Text.Trim(),
+            UseRegex = _mode == SearchMode.ByName && _regex.IsChecked == true,
+            Subdirectories = _subdirs.IsChecked == true,
+            ShowHidden = _hidden.IsChecked == true,
+            MinSize = ParseMinSize(),
+            ContentText = _mode == SearchMode.ByContent
+                ? (string.IsNullOrWhiteSpace(_content.Text) ? null : _content.Text)
+                : null,
+            CaseSensitive = _caseSensitive.IsChecked == true,
+            Encoding = _mode == SearchMode.ByContent ? SelectedEncoding() : null,
+        };
+
+        /// <summary>Экспортирует результаты поиска в текстовый отчёт (SRCH-02).</summary>
+        private void ExportReport()
+        {
+            if (_hits.Count == 0)
+            {
+                _status.Text = "Нет результатов для экспорта";
+                return;
+            }
+
+            var text = SearchProfileStore.ExportReport(_hits, $"Отчёт поиска: {HeaderText()} ({_root.Text})");
+            _ = ExportReportAsync(text);
+        }
+
+        /// <summary>Асинхронный экспорт через системный диалог сохранения.</summary>
+        private async System.Threading.Tasks.Task ExportReportAsync(string text)
+        {
+            var storage = Avalonia.Controls.TopLevel.GetTopLevel(_parent)?.StorageProvider;
+            if (storage is null)
+            {
+                _status.Text = "Диалог сохранения недоступен";
+                return;
+            }
+
+            try
+            {
+                var file = await storage.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+                {
+                    Title = "Экспорт результатов поиска",
+                    SuggestedFileName = "search-report.txt",
+                    DefaultExtension = "txt",
+                    FileTypeChoices =
+                    [
+                        new Avalonia.Platform.Storage.FilePickerFileType("Текстовый отчёт") { Patterns = ["*.txt"] },
+                    ],
+                });
+                if (file is null) return;
+
+                var path = file.TryGetLocalPath() ?? file.Path.LocalPath;
+                await System.IO.File.WriteAllTextAsync(path, text, Encoding.UTF8);
+                _status.Text = $"Отчёт сохранён: {path}";
+            }
+            catch (Exception ex)
+            {
+                _status.Text = $"Не удалось сохранить отчёт: {ex.Message}";
+            }
         }
 
         /// <summary>Собирает параметры кодировки для поиска по содержимому.</summary>
@@ -176,9 +300,18 @@ public sealed class SearchDialog : Window
             buttons.Children.Add(MakeButton("Копировать в панель", CopyToActive));
             buttons.Children.Add(MakeButton("Закрыть", () => _parent.Close()));
 
+            // Ряд профилей (SRCH-02): выбор, сохранение и экспорт отчёта
+            var profileRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0) };
+            profileRow.Children.Add(new TextBlock { Text = "Профиль:", VerticalAlignment = VerticalAlignment.Center });
+            profileRow.Children.Add(_profileBox);
+            profileRow.Children.Add(MakeButton("Сохранить как…", SaveAsProfile));
+            profileRow.Children.Add(MakeButton("Экспорт отчёта", ExportReport));
+            RefreshProfileBox();
+
             var panel = new StackPanel { Margin = new Thickness(14), Spacing = 4 };
             panel.Children.Add(header);
             panel.Children.Add(form);
+            panel.Children.Add(profileRow);
             panel.Children.Add(_results);
             panel.Children.Add(_status);
             panel.Children.Add(buttons);
@@ -207,20 +340,7 @@ public sealed class SearchDialog : Window
             _hits.Clear();
             _results.Items.Clear();
 
-            var options = new AdvancedSearchOptions
-            {
-                Mode = _mode,
-                Mask = string.IsNullOrWhiteSpace(_mask.Text) ? "*" : _mask.Text.Trim(),
-                UseRegex = _mode == SearchMode.ByName && _regex.IsChecked == true,
-                Subdirectories = _subdirs.IsChecked == true,
-                ShowHidden = _hidden.IsChecked == true,
-                MinSize = ParseMinSize(),
-                ContentText = _mode == SearchMode.ByContent
-                    ? (string.IsNullOrWhiteSpace(_content.Text) ? null : _content.Text)
-                    : null,
-                CaseSensitive = _caseSensitive.IsChecked == true,
-                Encoding = _mode == SearchMode.ByContent ? SelectedEncoding() : null,
-            };
+            var options = CollectOptions();
 
             try
             {
@@ -301,6 +421,15 @@ public sealed class SearchDialog : Window
             public string Name { get; }
             public Encoding? Encoding { get; }
             public EncodingItem(string name, Encoding? encoding) => (Name, Encoding) = (name, encoding);
+            public override string ToString() => Name;
+        }
+
+        /// <summary>Элемент списка профилей (SRCH-02): профиль + отображаемое имя.</summary>
+        private sealed class ProfileItem
+        {
+            public SearchProfile? Profile { get; }
+            public string Name { get; }
+            public ProfileItem(SearchProfile? profile, string name) => (Profile, Name) = (profile, name);
             public override string ToString() => Name;
         }
 

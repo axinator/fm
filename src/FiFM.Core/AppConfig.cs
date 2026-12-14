@@ -109,6 +109,9 @@ public sealed class AppConfig
     /// <summary>Переопределения горячих клавиш (id команды → жест, UI-03).</summary>
     public Dictionary<string, string> HotkeyOverrides { get; set; } = new(StringComparer.Ordinal);
 
+    /// <summary>Сохранённые профили поиска (SRCH-02): JSON-список SearchProfile.</summary>
+    public string SearchProfilesJson { get; set; } = string.Empty;
+
     /// <summary>Глубокая копия конфигурации (для редактирования в диалоге).</summary>
     public AppConfig Clone() => new()
     {
@@ -135,6 +138,7 @@ public sealed class AppConfig
         ActiveTabIndex = ActiveTabIndex,
         RemoteConnections = RemoteConnections.Select(r => r.Clone()).ToList(),
         HotkeyOverrides = new Dictionary<string, string>(HotkeyOverrides, StringComparer.Ordinal),
+        SearchProfilesJson = SearchProfilesJson,
     };
 }
 

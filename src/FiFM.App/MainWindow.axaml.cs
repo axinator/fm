@@ -82,7 +82,17 @@ public partial class MainWindow : Window
         DataContext = _vm;
 
         // Диалоги, которые VM вызывает по командам
-        _vm.OpenSearchDialog = () => new SearchDialog(_vm, _ops).Show(this);
+        _vm.OpenSearchDialog = () =>
+        {
+            var dialog = new SearchDialog(_vm, _ops);
+            // SRCH-02: сохраняем профили поиска в конфигурацию после закрытия
+            dialog.Closed += (_, _) =>
+            {
+                dialog.PersistProfiles();
+                _vm.CaptureConfig();
+            };
+            dialog.Show(this);
+        };
         _vm.OpenMultiRenameDialog = () => new MultiRenameDialog(_vm, _ops).Show(this);
         _vm.OpenPropertiesDialog = ShowActiveProperties;
         _vm.OpenSettingsDialog = ShowSettings;
