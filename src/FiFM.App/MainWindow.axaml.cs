@@ -84,6 +84,7 @@ public partial class MainWindow : Window
         _vm.OpenEditorDialog = ShowEditorDialog;
         _vm.OpenConnectDialog = ShowConnectDialog;
         _vm.OpenPermissionsDialog = ShowPermissionsDialog;
+        _vm.OpenDatesDialog = ShowDatesDialog;
         _vm.OpenChecksumDialog = ShowChecksumDialog;
         _vm.OpenPluginsDialog = ShowPluginsDialog;
         _vm.ToggleCommandBar = ToggleCommandBar;
@@ -1218,6 +1219,26 @@ public partial class MainWindow : Window
                 string.Equals(x.FullPath, p, StringComparison.Ordinal)) is { IsDirectory: false })
             .ToList();
         var dialog = new ChecksumDialog(paths, _vm.Active.FileSystem);
+        dialog.Show(this);
+    }
+
+    /// <summary>
+    /// Диалог изменения дат (META-01): чтение/установка дат создания,
+    /// доступа и записи выделенных элементов активной панели; ФС без
+    /// поддержки дат (флаг FileTimes) получают сообщение об ограничении.
+    /// </summary>
+    private void ShowDatesDialog()
+    {
+        var entries = _vm.Active.Model.Entries;
+        var selected = _vm.Active.Model.Entries
+            .Where(x => _vm.Active.Model.SelectedPaths.Contains(x.FullPath))
+            .ToList();
+        if (selected.Count == 0)
+        {
+            _vm.Active.StatusText = "Выделите элементы для изменения дат";
+            return;
+        }
+        var dialog = new DatesDialog(selected, _vm.Active.FileSystem);
         dialog.Show(this);
     }
 

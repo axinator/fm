@@ -162,6 +162,79 @@ public sealed class RealFileSystem : IFileSystem
     /// <inheritdoc />
     public void WriteAllText(string path, string text) => File.WriteAllText(path, text);
 
+    // ==================== Даты и время (META-01) ====================
+
+    /// <inheritdoc />
+    /// <exception cref="FileNotFoundException">Путь не существует.</exception>
+    /// <remarks>
+    /// На Unix дата создания может не поддерживаться: тогда возвращаем
+    /// <see cref="DateTime.MinValue"/>, а не бросаем исключение.
+    /// </remarks>
+    public FileTimes GetFileTimes(string path)
+    {
+        if (!Exists(path))
+            throw new FileNotFoundException($"Элемент не найден: {path}", path);
+
+        DateTime created;
+        try
+        {
+            // Directory.GetCreationTimeUtc тоже поддерживает каталоги
+            created = Directory.Exists(path)
+                ? Directory.GetCreationTimeUtc(path)
+                : File.GetCreationTimeUtc(path);
+        }
+        catch (PlatformNotSupportedException)
+        {
+            // Unix-файловые системы без даты создания (EXT3 и т.п.)
+            created = DateTime.MinValue;
+        }
+
+        var access = Directory.Exists(path)
+            ? Directory.GetLastAccessTimeUtc(path)
+            : File.GetLastAccessTimeUtc(path);
+        var write = Directory.Exists(path)
+            ? Directory.GetLastWriteTimeUtc(path)
+            : File.GetLastWriteTimeUtc(path);
+        return new FileTimes(created, access, write);
+    }
+
+    /// <inheritdoc />
+    /// <exception cref="FileNotFoundException">Путь не существует.</exception>
+    /// <remarks>
+    /// Значения null оставляются без изменения; порядок важен —
+    /// дата доступа должна читаться до даты записи.
+    /// </remarks>
+    public void SetFileTimes(string path, DateTime? created, DateTime? lastAccess, DateTime? lastWrite)
+    {
+        if (!Exists(path))
+            throw new FileNotFoundException($"Элемент не найден: {path}", path);
+
+        if (created is { } c)
+        {
+            try
+            {
+                if (Directory.Exists(path)) Directory.SetCreationTimeUtc(path, c);
+                else File.SetCreationTimeUtc(path, c);
+            }
+            catch (PlatformNotSupportedException)
+            {
+                // Платформа не поддерживает дату создания — молча пропускаем
+            }
+        }
+
+        if (lastAccess is { } a)
+        {
+            if (Directory.Exists(path)) Directory.SetLastAccessTimeUtc(path, a);
+            else File.SetLastAccessTimeUtc(path, a);
+        }
+
+        if (lastWrite is { } w)
+        {
+            if (Directory.Exists(path)) Directory.SetLastWriteTimeUtc(path, w);
+            else File.SetLastWriteTimeUtc(path, w);
+        }
+    }
+
     /// <summary>Скрытость каталога: атрибут Hidden (Windows) или имя с точки (Unix).</summary>
     private static bool IsHiddenOnPlatform(FileSystemInfo info)
         => (info.Attributes & FileAttributes.Hidden) != 0

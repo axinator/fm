@@ -255,6 +255,9 @@ public sealed class MainViewModel
     /// <summary>Открыть диалог прав выделенного элемента; устанавливается окном.</summary>
     public Action? OpenPermissionsDialog { get; set; }
 
+    /// <summary>Открыть диалог изменения дат (META-01, Ctrl+Shift+E); устанавливается окном.</summary>
+    public Action? OpenDatesDialog { get; set; }
+
     /// <summary>Переключить командную строку под панелями (F11, CMD-01); устанавливается окном.</summary>
     public Action? ToggleCommandBar { get; set; }
 
@@ -542,6 +545,9 @@ public sealed class MainViewModel
 
     /// <summary>Права выделенного элемента (аналог chmod, этап 14).</summary>
     public ICommand PermissionsCommand => new RelayCommand(() => OpenPermissionsDialog?.Invoke());
+
+    /// <summary>Изменение дат выделенных элементов (META-01, Ctrl+Shift+E).</summary>
+    public ICommand DatesCommand => new RelayCommand(() => OpenDatesDialog?.Invoke());
 
     /// <summary>Показать/скрыть командную строку под панелями (F11, CMD-01).</summary>
     public ICommand ToggleCommandBarCommand => new RelayCommand(() => ToggleCommandBar?.Invoke());

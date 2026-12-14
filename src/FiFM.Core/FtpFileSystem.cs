@@ -127,6 +127,36 @@ public sealed class FtpFileSystem : IFileSystem, IDisposable
                 $"FTP-сервер не поддерживает смену прав: {reply.ErrorMessage ?? reply.Message}");
     }
 
+    // ==================== Даты и время (META-01) ====================
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// FTP знает только дату записи (MDTM); создание и доступ —
+    /// MinValue (не поддерживаются протоколом).
+    /// </remarks>
+    public FileTimes GetFileTimes(string path)
+    {
+        // MDTM: если файла нет, сервер ответит ошибкой — FluentFTP бросит исключение
+        var write = _client.GetModifiedTime(path);
+        return new FileTimes(DateTime.MinValue, DateTime.MinValue, write);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// MFMT — установка только даты записи; остальные даты FTP
+    /// не поддерживает и они игнорируются.
+    /// </remarks>
+    public void SetFileTimes(string path, DateTime? created, DateTime? lastAccess, DateTime? lastWrite)
+    {
+        if (lastWrite is not { } w)
+            throw new NotSupportedException("FTP поддерживает только дату записи");
+
+        // MFMT может отсутствовать на старых серверах — проверяем ответ
+        var reply = _client.Execute($"MFMT {w:yyyyMMddHHmmss} {path}");
+        if (!reply.Success)
+            throw new NotSupportedException(
+                $"FTP-сервер не поддерживает смену даты: {reply.ErrorMessage ?? reply.Message}");
+    }
     /// <inheritdoc/>
     public void CopyFile(string sourceFile, string destFile, bool overwrite)
     {

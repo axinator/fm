@@ -17,6 +17,9 @@ public sealed class InMemoryFileSystem : IFileSystem
     private readonly Dictionary<string, int> _modes = [];
     private readonly DateTime _now = DateTime.UtcNow;
 
+    // Даты/время элементов (META-01); отсутствие — дата создания ФС
+    private readonly Dictionary<string, FileTimes> _times = [];
+
     /// <inheritdoc/>
     public bool SupportsPosixPaths => true;
 
@@ -36,7 +39,8 @@ public sealed class InMemoryFileSystem : IFileSystem
         FsCapabilityKind.FreeSpace |
         FsCapabilityKind.CopyDirectory |
         FsCapabilityKind.Streaming |
-        FsCapabilityKind.ReliableTransport);
+        FsCapabilityKind.ReliableTransport |
+        FsCapabilityKind.FileTimes);
 
     /// <inheritdoc/>
     public IReadOnlyList<string> GetRoots() => ["/"];
@@ -114,6 +118,7 @@ public sealed class InMemoryFileSystem : IFileSystem
             throw new DirectoryNotFoundException($"Родительский каталог не найден: {parent}");
 
         _files[p] = [];
+        _times[p] = new FileTimes(_now, _now, _now);
         return true;
     }
 
@@ -144,6 +149,11 @@ public sealed class InMemoryFileSystem : IFileSystem
             {
                 _modes.Remove(src);
                 _modes[dst] = m;
+            }
+            if (_times.TryGetValue(src, out var t))
+            {
+                _times.Remove(src);
+                _times[dst] = t;
             }
             return;
         }
@@ -178,6 +188,18 @@ public sealed class InMemoryFileSystem : IFileSystem
                 _modes.Remove(src);
                 _modes[dst] = sm;
             }
+
+            // Даты перемещаются вместе с каталогами и файлами
+            foreach (var t in _times.Keys.Where(t => t.StartsWith(prefix, StringComparison.Ordinal)).ToList())
+            {
+                _times[dst + t[src.Length..]] = _times[t];
+                _times.Remove(t);
+            }
+            if (_times.TryGetValue(src, out var st))
+            {
+                _times.Remove(src);
+                _times[dst] = st;
+            }
             return;
         }
 
@@ -197,6 +219,7 @@ public sealed class InMemoryFileSystem : IFileSystem
         _files[dst] = (byte[])content.Clone();
         if (_attrs.TryGetValue(src, out var a)) _attrs[dst] = a;
         if (_modes.TryGetValue(src, out var m)) _modes[dst] = m;
+        if (_times.TryGetValue(src, out var t)) _times[dst] = t;
     }
 
     /// <inheritdoc/>
@@ -237,6 +260,7 @@ public sealed class InMemoryFileSystem : IFileSystem
             throw new FileNotFoundException($"Файл не найден: {p}");
         _attrs.Remove(p);
         _modes.Remove(p);
+        _times.Remove(p);
     }
 
     /// <inheritdoc/>
@@ -255,6 +279,8 @@ public sealed class InMemoryFileSystem : IFileSystem
             _files.Remove(f);
         foreach (var m in _modes.Keys.Where(m => m.StartsWith(prefix, StringComparison.Ordinal)).ToList())
             _modes.Remove(m);
+        foreach (var t in _times.Keys.Where(t => t.StartsWith(prefix, StringComparison.Ordinal)).ToList())
+            _times.Remove(t);
         _modes.Remove(p);
         _dirs.Remove(p);
     }
@@ -290,6 +316,10 @@ public sealed class InMemoryFileSystem : IFileSystem
         if (parent is not null && !_dirs.Contains(parent))
             throw new DirectoryNotFoundException($"Родительский каталог не найден: {parent}");
         _files[p] = (byte[])data.Clone();
+        // Перезапись обновляет дату записи (META-01)
+        _times[p] = _times.TryGetValue(p, out var t)
+            ? t with { LastWrite = _now }
+            : new FileTimes(_now, _now, _now);
     }
 
     /// <inheritdoc/>
@@ -303,6 +333,38 @@ public sealed class InMemoryFileSystem : IFileSystem
     /// <summary>Устанавливает атрибуты файла (для тестов скрытых/readonly).</summary>
     public void SetAttributes(string path, FileAttributes attributes) =>
         _attrs[Normalize(path)] = attributes;
+
+    // ==================== Даты и время (META-01) ====================
+
+    /// <inheritdoc/>
+    /// <exception cref="FileNotFoundException">Элемент не найден.</exception>
+    /// <remarks>Элементы без явных дат считаются созданными «сейчас».</remarks>
+    public FileTimes GetFileTimes(string path)
+    {
+        var p = Normalize(path);
+        if (_times.TryGetValue(p, out var times)) return times;
+        if (_dirs.Contains(p) || _files.ContainsKey(p))
+            return new FileTimes(_now, _now, _now);
+        throw new FileNotFoundException($"Элемент не найден: {path}");
+    }
+
+    /// <inheritdoc/>
+    /// <exception cref="FileNotFoundException">Элемент не найден.</exception>
+    /// <exception cref="ArgumentException">Не задана ни одна дата.</exception>
+    public void SetFileTimes(string path, DateTime? created, DateTime? lastAccess, DateTime? lastWrite)
+    {
+        var p = Normalize(path);
+        if (!_dirs.Contains(p) && !_files.ContainsKey(p))
+            throw new FileNotFoundException($"Элемент не найден: {path}");
+        if (created is null && lastAccess is null && lastWrite is null)
+            throw new ArgumentException("Не задана ни одна дата", nameof(path));
+
+        var current = GetFileTimes(p);
+        _times[p] = new FileTimes(
+            created ?? current.Created,
+            lastAccess ?? current.LastAccess,
+            lastWrite ?? current.LastWrite);
+    }
 
     /// <summary>Создаёт файл с указанным содержимым (удобно для тестов).</summary>
     public void SeedFile(string path, string content) => WriteAllText(path, content);

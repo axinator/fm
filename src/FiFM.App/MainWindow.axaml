@@ -46,6 +46,7 @@
         <KeyBinding Gesture="Ctrl+Shift+N" Command="{Binding NewTabCommand}" />
         <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseTabCommand}" />
         <KeyBinding Gesture="Ctrl+Tab" Command="{Binding NextTabCommand}" />
+        <KeyBinding Gesture="Ctrl+Shift+E" Command="{Binding DatesCommand}" />
         <KeyBinding Gesture="Ctrl+Shift+Tab" Command="{Binding PreviousTabCommand}" />
         <KeyBinding Gesture="Ctrl+F8" Command="{Binding ConnectCommand}" />
         <KeyBinding Gesture="Ctrl+P" Command="{Binding PackCommand}" />
@@ -80,6 +81,7 @@
             <MenuItem Header="Синхронизация каталогов… (F10)" Command="{Binding SyncCommand}" />
             <MenuItem Header="Свойства (Alt+Enter)" Command="{Binding PropertiesCommand}" />
             <MenuItem Header="Права файла…" Command="{Binding PermissionsCommand}" />
+            <MenuItem Header="Дата и время… (Ctrl+Shift+E)" Command="{Binding DatesCommand}" />
             <MenuItem Header="Контрольные суммы…" Command="{Binding ChecksumCommand}" />
         </ContextMenu>
     </Window.ContextMenu>
@@ -107,6 +109,7 @@
                 <Separator />
                 <MenuItem Header="Подключиться к серверу… (Ctrl+F8)" Command="{Binding ConnectCommand}" />
                 <MenuItem Header="Права файла…" Command="{Binding PermissionsCommand}" />
+                <MenuItem Header="Дата и время… (Ctrl+Shift+E)" Command="{Binding DatesCommand}" />
             </MenuItem>
             <MenuItem Header="Вид">
                 <MenuItem Header="Дерево каталогов… (Ctrl+B)" Command="{Binding TreeCommand}" />

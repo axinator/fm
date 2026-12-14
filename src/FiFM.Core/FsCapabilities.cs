@@ -51,6 +51,12 @@ public enum FsCapabilityKind
     /// UI может показывать прогресс и включать оптимистичные сценарии.
     /// </summary>
     ReliableTransport = 1 << 11,
+
+    /// <summary>
+    /// Поддерживается чтение и запись дат/времени элемента
+    /// (создание/доступ/запись) — META-01.
+    /// </summary>
+    FileTimes = 1 << 12,
 }
 
 /// <summary>
@@ -76,6 +82,9 @@ public readonly record struct FsCapabilities(FsCapabilityKind Kind)
     /// <summary>true — поддержка Unix-прав (алиас флага UnixPermissions).</summary>
     public bool SupportsUnixPermissions => Has(FsCapabilityKind.UnixPermissions);
 
+    /// <summary>true — поддержка дат/времени (алиас флага FileTimes).</summary>
+    public bool SupportsFileTimes => Has(FsCapabilityKind.FileTimes);
+
     /// <summary>
     /// Возможности по умолчанию для локальной файловой системы ОС:
     /// POSIX-пути на Unix, права — только на Unix, всё прочее поддерживается.
@@ -90,5 +99,6 @@ public readonly record struct FsCapabilities(FsCapabilityKind Kind)
             FsCapabilityKind.CopyDirectory |
             FsCapabilityKind.Streaming |
             FsCapabilityKind.ReliableTransport |
+            FsCapabilityKind.FileTimes |
             (posix ? FsCapabilityKind.PosixPaths | FsCapabilityKind.UnixPermissions : 0));
 }

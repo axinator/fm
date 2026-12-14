@@ -136,6 +136,22 @@ public interface IFileSystem
     /// </summary>
     void SetUnixMode(string path, int mode) =>
         throw new NotSupportedException("ФС не поддерживает права Unix");
+
+    /// <summary>
+    /// Читает даты/время элемента (META-01): создание, доступ, запись.
+    /// По умолчанию — не поддерживается; провайдеры с поддержкой
+    /// объявляют флаг <see cref="FsCapabilityKind.FileTimes"/>.
+    /// </summary>
+    FileTimes GetFileTimes(string path) =>
+        throw new NotSupportedException("ФС не поддерживает даты и время");
+
+    /// <summary>
+    /// Устанавливает даты/время элемента. Параметр null означает
+    /// «оставить текущее значение без изменений». По умолчанию —
+    /// не поддерживается.
+    /// </summary>
+    void SetFileTimes(string path, DateTime? created, DateTime? lastAccess, DateTime? lastWrite) =>
+        throw new NotSupportedException("ФС не поддерживает даты и время");
 }
 
 /// <summary>Опции отображения содержимого каталога.</summary>
