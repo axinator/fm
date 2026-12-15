@@ -96,6 +96,7 @@
                 <MenuItem Header="Подсветка имён…" Click="OnHighlightDialogClicked" />
                 <Separator />
                 <MenuItem Header="Палитра команд… (F12)" Command="{Binding OpenCommandPaletteCommand}" />
+                <MenuItem Header="Панель кнопок…" Click="OnButtonBarDialogClicked" />
                 <Separator />
                 <MenuItem Header="Горячие клавиши… (Ctrl+Shift+K)" Command="{Binding HotkeysCommand}" />
             </MenuItem>
@@ -137,6 +138,9 @@
                      AcceptsReturn="True" TextWrapping="Wrap"
                      FontFamily="Consolas" />
         </StackPanel>
+
+        <!-- ===== Панель кнопок пользователя (CMD-04, строится кодом) ===== -->
+        <StackPanel Name="ButtonBarPanel" DockPanel.Dock="Top" Margin="0,0,0,0" />
 
         <!-- ===== Панель вкладок (строится кодом: вкладки + кнопка «+») ===== -->
         <StackPanel Name="TabStrip" DockPanel.Dock="Top" Orientation="Horizontal"

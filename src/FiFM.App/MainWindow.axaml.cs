@@ -182,6 +182,7 @@ public partial class MainWindow : Window
         _vm.Left.Columns.Changed += BuildPanelColumns;
         _vm.Right.Columns.Changed += BuildPanelColumns;
         RebuildTabStrip();
+        RebuildButtonBarPanel(); // панель кнопок пользователя (CMD-04)
         _vm.UpdateAll();
         SyncSelectionFromUi();
     }
@@ -1009,6 +1010,29 @@ public partial class MainWindow : Window
     {
         var dialog = new CommandPaletteDialog(_vm);
         await dialog.ShowDialog(this);
+    }
+
+    /// <summary>Открывает диалог настройки панели кнопок (CMD-04) и перестраивает панель.</summary>
+    private async void OnButtonBarDialogClicked(object? sender, RoutedEventArgs e)
+    {
+        var dialog = new ButtonBarDialog(_vm);
+        await dialog.ShowDialog(this);
+        RebuildButtonBarPanel();
+    }
+
+    /// <summary>Перестраивает панель кнопок пользователя из конфигурации (CMD-04).</summary>
+    private void RebuildButtonBarPanel()
+    {
+        if (ButtonBarPanel.Children.Count == 0 || ButtonBarPanel.Children[0] is not UserButtonBarPanel panel)
+        {
+            panel = new UserButtonBarPanel(_vm);
+            ButtonBarPanel.Children.Clear();
+            ButtonBarPanel.Children.Add(panel);
+        }
+        else
+        {
+            panel.Rebuild();
+        }
     }
 
     /// <summary>

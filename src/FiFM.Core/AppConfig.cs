@@ -106,6 +106,9 @@ public sealed class AppConfig
     /// <summary>Пользовательские команды палитры (CMD-03): имя + шаблон с плейсхолдерами.</summary>
     public List<UserCommandEntry> UserCommands { get; set; } = [];
 
+    /// <summary>Панель кнопок пользователя (CMD-04): подпись + шаблон команды.</summary>
+    public List<ButtonBarEntry> ButtonBar { get; set; } = [];
+
     /// <summary>Переопределения горячих клавиш (id команды → жест, UI-03).</summary>
     public Dictionary<string, string> HotkeyOverrides { get; set; } = new(StringComparer.Ordinal);
 
