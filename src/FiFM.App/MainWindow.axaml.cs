@@ -1210,6 +1210,26 @@ public partial class MainWindow : Window
         _vm.Active.StatusText = QuickFilter.Describe(query);
     }
 
+    /// <summary>«Группировка активной панели…» (PNL-14): текстовая карта групп текущего каталога.</summary>
+    private async void OnGroupPanelClicked(object? sender, RoutedEventArgs e)
+    {
+        var panel = _vm.Active;
+        var groups = await Task.Run(() => EntryGrouper.BuildGroups(panel.Model.Entries, panel.SortColumn, panel.SortDirection));
+        var sb = new StringBuilder();
+        sb.AppendLine(panel.CurrentPath);
+        foreach (var group in groups)
+        {
+            sb.AppendLine();
+            sb.AppendLine(group.Header);
+            foreach (var entry in group.Entries)
+                sb.Append("  ").AppendLine(entry.Name);
+        }
+        if (groups.Count == 0)
+            sb.AppendLine("(каталог пуст)");
+        await UiHelpers.AskText("Группировка", sb.ToString() + Environment.NewLine + "(закрыть — OK)");
+        _vm.Active.StatusText = "Готово";
+    }
+
     /// <summary>«Открыть с помощью…» (CMD-07): список внешних инструментов.</summary>
     private async void OnExternalToolsClicked(object? sender, RoutedEventArgs e)
     {
