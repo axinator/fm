@@ -52,6 +52,7 @@ public sealed class HotkeyRegistry
         new("DatesCommand", "Дата и время", "Ctrl+Shift+E"),
         new("AttributesCommand", "Атрибуты", "Ctrl+Shift+T"),
         new("ShowInExplorerCommand", "Показать в проводнике", "Ctrl+Shift+O"),
+        new("PluginsCommand", "Плагины и настройки", "Ctrl+Shift+G"),
         new("ConnectCommand", "Подключиться к серверу", "Ctrl+F8"),
         new("PackCommand", "Упаковать в ZIP", "Ctrl+P"),
         new("ShowHiddenCommand", "Показать/скрыть скрытые файлы", "Ctrl+D"),

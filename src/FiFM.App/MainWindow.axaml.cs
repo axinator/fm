@@ -1167,27 +1167,90 @@ public partial class MainWindow : Window
     private void ShowPluginsDialog()
     {
         var info = _plugins.Describe();
-        var text = info.Count == 0
-            ? "Плагины не загружены. Поместите DLL-плагин в каталог plugins/ " +
-              "рядом с FiFM.exe и перезапустите приложение."
-            : string.Join("\n", info.Select(i => $"{i.Name} {i.Version}"));
+        if (info.Count == 0)
+        {
+            var closeOnly = new Button { Content = "Закрыть", IsCancel = true, MinWidth = 90 };
+            var emptyPanel = new StackPanel
+            {
+                Margin = new Thickness(16),
+                Spacing = 12,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = "Плагины не загружены. Поместите DLL-плагин в каталог plugins/ " +
+                               "рядом с FiFM.exe и перезапустите приложение.",
+                        TextWrapping = TextWrapping.Wrap,
+                    },
+                    closeOnly,
+                },
+            };
+            var emptyDialog = new Window
+            {
+                Title = "Плагины",
+                Width = 440,
+                Height = 240,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = emptyPanel,
+            };
+            closeOnly.Click += (_, _) => emptyDialog.Close();
+            emptyDialog.Show(this);
+            return;
+        }
+
+        // Список плагинов (PLUG-05): выбор плагина + редактирование его настроек (JSON)
+        var list = new ListBox { MinWidth = 180 };
+        foreach (var i in info)
+            list.Items.Add($"{i.Name} {i.Version}".Trim());
+        var settingsBox = new TextBox { AcceptsReturn = true, MinHeight = 140 };
+
+        void LoadSettings(int index)
+        {
+            if (index >= 0 && index < info.Count)
+                settingsBox.Text = FiFM.Core.PluginSettingsStore.Get(_vm.Config, info[index].Name) ?? "{}";
+        }
+        list.SelectionChanged += (_, e) => LoadSettings(list.SelectedIndex);
+        if (list.Items.Count > 0) list.SelectedIndex = 0;
+
+        var save = new Button { Content = "Сохранить настройку", MinWidth = 160 };
+        save.Click += (_, _) =>
+        {
+            var index = list.SelectedIndex;
+            if (index < 0 || index >= info.Count) return;
+            try
+            {
+                FiFM.Core.PluginSettingsStore.Set(_vm.Config, info[index].Name, settingsBox.Text ?? "{}");
+                _vm.Active.StatusText = $"Настройки плагина «{info[index].Name}» сохранены";
+            }
+            catch (ArgumentException ex)
+            {
+                _vm.Active.StatusText = $"Ошибка: {ex.Message}";
+            }
+        };
 
         var close = new Button { Content = "Закрыть", IsCancel = true, MinWidth = 90 };
-        var panel = new StackPanel
+        var panel = new DockPanel { Margin = new Thickness(16), LastChildFill = true };
+        var buttons = new StackPanel
         {
-            Margin = new Thickness(16),
-            Spacing = 12,
-            Children =
-            {
-                new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
-                close,
-            },
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Children = { save, close },
         };
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        panel.Children.Add(buttons);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("200,*") };
+        grid.Children.Add(list);
+        settingsBox.Margin = new Thickness(8, 0, 0, 0);
+        Grid.SetColumn(settingsBox, 1);
+        grid.Children.Add(settingsBox);
+        panel.Children.Add(grid);
+
         var dialog = new Window
         {
-            Title = "Плагины",
-            Width = 440,
-            Height = 240,
+            Title = "Плагины и настройки",
+            Width = 620,
+            Height = 360,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = panel,
         };

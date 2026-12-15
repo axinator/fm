@@ -124,6 +124,9 @@ public sealed class AppConfig
     /// <summary>Язык интерфейса (UI-04): русский по умолчанию.</summary>
     public UiLanguage Language { get; set; } = UiLanguage.Ru;
 
+    /// <summary>Настройки плагинов (PLUG-05): имя плагина → произвольный JSON.</summary>
+    public Dictionary<string, string> PluginSettings { get; set; } = new(StringComparer.Ordinal);
+
     /// <summary>Глубокая копия конфигурации (для редактирования в диалоге).</summary>
     public AppConfig Clone() => new()
     {
@@ -155,6 +158,7 @@ public sealed class AppConfig
         SkinsJson = SkinsJson,
         ActiveSkin = ActiveSkin,
         Language = Language,
+        PluginSettings = new Dictionary<string, string>(PluginSettings, StringComparer.Ordinal),
     };
 }
 
