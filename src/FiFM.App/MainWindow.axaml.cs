@@ -75,8 +75,13 @@ public partial class MainWindow : Window
         _ops = new FileOperations(fs, new FiFM.Core.Trash.TrashService(fs));
         var cwd = Environment.CurrentDirectory;
 
-        // Конфигурация: JSON в %APPDATA%\FiFM / ~/.config/fifm
-        var configStore = new JsonConfigStore();
+        // Конфигурация (OS-05): портативный режим — каталог config рядом с exe,
+        // иначе %APPDATA%\FiFM / ~/.config/fifm
+        var appDir = AppContext.BaseDirectory;
+        var resolution = FiFM.Core.PortableConfigLocator.Resolve(
+            Environment.GetCommandLineArgs(), appDir, FiFM.Core.JsonConfigStore.ConfigDirectory);
+        var configStore = new JsonConfigStore(
+            Path.Combine(resolution.ConfigDirectory, "config.json"));
         _vm = new MainViewModel(fs, _ops, new LauncherService(new SystemProcessStarter()),
             cwd, cwd, drives: null, configStore: configStore);
         DataContext = _vm;

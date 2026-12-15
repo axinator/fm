@@ -17,6 +17,9 @@ public sealed record CliOptions
     /// <summary>Запрошен вывод версии.</summary>
     public bool Version { get; init; }
 
+    /// <summary>Запрошен портативный режим (конфиг рядом с exe, OS-05).</summary>
+    public bool Portable { get; init; }
+
     /// <summary>Нераспознанные ключи (диагностика).</summary>
     public IReadOnlyList<string> Errors { get; init; } = [];
 
@@ -29,6 +32,7 @@ public sealed record CliOptions
         var errors = new List<string>();
         var help = false;
         var version = false;
+        var portable = false;
 
         foreach (var raw in args)
         {
@@ -37,6 +41,7 @@ public sealed record CliOptions
 
             if (arg is "--help" or "-?" or "/?") { help = true; continue; }
             if (arg is "--version") { version = true; continue; }
+            if (arg is "--portable") { portable = true; continue; }
 
             // Ключи: только «-префикс» («/» — начало пути в Unix); «-» alone — путь
             if (arg.StartsWith('-', StringComparison.Ordinal) && arg.Length > 1)
@@ -53,6 +58,7 @@ public sealed record CliOptions
             Paths = paths,
             Help = help,
             Version = version,
+            Portable = portable,
             Errors = errors,
         };
     }
