@@ -40,6 +40,12 @@ public sealed class MainViewModel
     public HotlistService Hotlist { get; } = new();
 
     /// <summary>
+    /// Безопасное логирование (SEC-05): кольцевой in-memory буфер плюс
+    /// файловый sink рядом с конфигурацией; секреты в сообщениях маскируются.
+    /// </summary>
+    public SafeLogger Log { get; } = new(capacity: 2000);
+
+    /// <summary>
     /// Хранилище секретов (SEC-01): пароли удалённых подключений.
     /// На Windows — DPAPI (привязано к учётной записи), иначе — в памяти.
     /// </summary>
@@ -85,6 +91,18 @@ public sealed class MainViewModel
         ConfigStore = configStore;
         Secrets = secrets ?? FiFM.Core.Security.SecretStoreFactory.Create();
         Config = config ?? configStore?.Load() ?? new AppConfig();
+
+        // Файловый sink лога рядом с конфигурацией (SEC-05)
+        try
+        {
+            Log.OpenFile(System.IO.Path.Combine(FiFM.Core.JsonConfigStore.ConfigDirectory, "fifm.log"));
+            Log.Info("FiFM запущен", "App");
+        }
+        catch (Exception ex)
+        {
+            // Логи не должны ронять приложение
+            System.Diagnostics.Debug.WriteLine($"Лог не открыт: {ex.Message}");
+        }
 
         // Восстанавливаем каталог панели из конфигурации, если он существует
         _left = new PanelViewModel(fs, new PanelModel(fs, ResolvePath(Config.Left.Path, leftPath), _archives));
@@ -369,6 +387,7 @@ public sealed class MainViewModel
         }
         catch (Exception ex)
         {
+            Log.Error($"Создание ссылки не удалось: {ex}", "Links");
             Active.StatusText = $"Не удалось создать ссылку: {ex.Message}";
         }
         UpdateAll();
@@ -993,6 +1012,7 @@ public sealed class MainViewModel
         }
         catch (Exception ex)
         {
+            Log.Error($"Извлечение из архива не удалось: {ex}", "Archives");
             Active.StatusText = "Ошибка извлечения: " + ex.Message;
         }
     }
