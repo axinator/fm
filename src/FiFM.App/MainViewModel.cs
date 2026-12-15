@@ -393,6 +393,49 @@ public sealed class MainViewModel
         UpdateAll();
     });
 
+    /// <summary>Разрезать выделенный файл на части (OPS-10).</summary>
+    public ICommand SplitFileCommand => new RelayCommand(async () =>
+    {
+        var entry = GetSingleSelected();
+        if (entry is null) return;
+        if (entry.IsDirectory) { Active.StatusText = "Разрезанию подлежат только файлы"; return; }
+        if (InArchive) { Active.StatusText = "Разрезание внутри архива недоступно"; return; }
+
+        var sizeText = await UiHelpers.AskText("Разрезать файл",
+            "Размер части (МБ; по умолчанию 64):", "64");
+        if (sizeText is null) return;
+        long chunkSize = FiFM.Core.SplitJoinService.DefaultChunkSize;
+        if (!string.IsNullOrWhiteSpace(sizeText) &&
+            (!double.TryParse(sizeText.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out double mb) || mb <= 0))
+        { Active.StatusText = "Некорректный размер части"; return; }
+        if (double.TryParse(sizeText.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out mb) && mb > 0)
+            chunkSize = (long)(mb * 1024 * 1024);
+
+        var service = new FiFM.Core.SplitJoinService(Active.FileSystem);
+        var result = service.Split(entry.FullPath, Active.CurrentPath);
+        Active.StatusText = result.Succeeded
+            ? $"Файл разрезан на {result.PartsCreated} частей"
+            : "Разрезание не удалось: " + string.Join("; ", result.Errors);
+        UpdateAll();
+    });
+
+    /// <summary>Склеить выделенные части в один файл (OPS-10).</summary>
+    public ICommand JoinFileCommand => new RelayCommand(async () =>
+    {
+        var items = GetSelectedItems().Where(e => !e.IsDirectory).OrderBy(e => e.Name, StringComparer.Ordinal).ToList();
+        if (items.Count < 2) { Active.StatusText = "Выделите две и более частей для склейки"; return; }
+        if (InArchive) { Active.StatusText = "Склейка внутри архива недоступна"; return; }
+
+        var name = await UiHelpers.AskText("Склеить файлы", "Имя итогового файла:", "joined.bin");
+        if (string.IsNullOrWhiteSpace(name)) return;
+
+        var service = new FiFM.Core.SplitJoinService(Active.FileSystem);
+        var result = service.Join(items.Select(e => e.FullPath).ToList(),
+            System.IO.Path.Combine(Active.CurrentPath, name), overwrite: true);
+        ReportResult(result);
+        UpdateAll();
+    });
+
     /// <summary>Удалить выделенное (F8); подтверждение — по настройке ConfirmDelete;
     /// в корзину — по настройке UseRecycleBin (OPS-04, только локальные ФС).</summary>
     public ICommand DeleteCommand => new RelayCommand(async () =>

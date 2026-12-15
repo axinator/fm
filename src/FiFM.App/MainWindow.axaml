@@ -37,6 +37,8 @@
             <MenuItem Header="Новый файл (Ctrl+N)" Command="{Binding NewFileCommand}" />
             <MenuItem Header="Переименовать (F2)" Command="{Binding RenameCommand}" />
             <MenuItem Header="Создать ссылку…" Command="{Binding CreateLinkCommand}" />
+            <MenuItem Header="Разрезать файл…" Command="{Binding SplitFileCommand}" />
+            <MenuItem Header="Склеить файлы…" Command="{Binding JoinFileCommand}" />
             <MenuItem Header="Удалить (F8)" Command="{Binding DeleteCommand}" />
             <Separator />
             <MenuItem Header="Поиск (Alt+F7)" Command="{Binding SearchCommand}" />
