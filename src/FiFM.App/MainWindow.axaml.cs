@@ -1126,6 +1126,36 @@ public partial class MainWindow : Window
         _vm.Active.StatusText = $"Синхронная навигация: {label}";
     }
 
+    /// <summary>«Метка файла…» (PNL-08): тег + рейтинг для выделенных файлов активной панели.</summary>
+    private async void OnTagFileClicked(object? sender, RoutedEventArgs e)
+    {
+        var paths = _vm.Active.Model.Entries
+            .Where(en => _vm.Active.Model.SelectedPaths.Contains(en.FullPath) && !en.IsParent)
+            .Select(en => en.FullPath)
+            .ToList();
+        if (paths.Count == 0)
+        {
+            _vm.Active.StatusText = "Нет выделенных файлов";
+            return;
+        }
+
+        var tags = TagService.FromJson(_vm.Config.TagsJson);
+        var sample = tags.Get(paths[0]);
+        var answer = await UiHelpers.AskText(
+            "Метка файла",
+            "Формат: теги через запятую;рейтинг (0–5). Пример: работа,срочно;3",
+            sample is null ? "" : $"{string.Join(",", sample.Tags)};{sample.Rating}");
+        if (answer is null) return;
+
+        var parts = answer.Split(';', 2);
+        var tagList = parts[0].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var rating = parts.Length > 1 && int.TryParse(parts[1].Trim(), out var r) ? Math.Clamp(r, 0, TagService.MaxRating) : 0;
+        foreach (var path in paths)
+            tags.Set(path, rating, tagList);
+        _vm.Config.TagsJson = tags.ToJson();
+        _vm.Active.StatusText = $"Метка установлена: {paths.Count} файл(ов)";
+    }
+
     /// <summary>«Временная шкала…» (PNL-12): помесячная гистограмма дат модификации файлов.</summary>
     private async void OnTimelineClicked(object? sender, RoutedEventArgs e)
     {

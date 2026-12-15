@@ -57,6 +57,7 @@
             <MenuItem Header="Атрибуты… (Ctrl+Shift+T)" Command="{Binding AttributesCommand}" />
             <MenuItem Header="Показать в проводнике (Ctrl+Shift+O)" Command="{Binding ShowInExplorerCommand}" />
             <MenuItem Header="Открыть с помощью… (внешние инструменты)" Click="OnExternalToolsClicked" />
+            <MenuItem Header="Метка файла… (PNL-08)" Click="OnTagFileClicked" />
             <MenuItem Header="Контрольные суммы…" Command="{Binding ChecksumCommand}" />
         </ContextMenu>
     </Window.ContextMenu>

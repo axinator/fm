@@ -115,6 +115,9 @@ public sealed class AppConfig
     /// <summary>Режим синхронной навигации панелей (PNL-09).</summary>
     public SyncNavigation.SyncNavMode SyncNavMode { get; set; } = SyncNavigation.SyncNavMode.Off;
 
+    /// <summary>Метки и рейтинг файлов (PNL-08): JSON-словарь TagService.</summary>
+    public string TagsJson { get; set; } = string.Empty;
+
     /// <summary>Переопределения горячих клавиш (id команды → жест, UI-03).</summary>
     public Dictionary<string, string> HotkeyOverrides { get; set; } = new(StringComparer.Ordinal);
 
@@ -168,6 +171,7 @@ public sealed class AppConfig
         ActiveSkin = ActiveSkin,
         Language = Language,
         SyncNavMode = SyncNavMode,
+        TagsJson = TagsJson,
         PluginSettings = new Dictionary<string, string>(PluginSettings, StringComparer.Ordinal),
     };
 }
