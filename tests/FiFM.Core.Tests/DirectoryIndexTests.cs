@@ -123,7 +123,7 @@ public class DirectoryIndexTests : TempDirFixture
         Assert.Equal(1, index.Count);
         var hits = index.FindByName("sub");
         Assert.Single(hits);
-        Assert.True(hits.Single().EndsWith("sub"));
+        Assert.EndsWith("sub", hits.Single());
     }
 
     [Fact]

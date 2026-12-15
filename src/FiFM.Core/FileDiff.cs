@@ -17,6 +17,22 @@ public enum DiffLineKind
 public sealed record DiffLine(DiffLineKind Kind, string Text, int LeftNumber, int RightNumber);
 
 /// <summary>
+/// Результат бинарного сравнения файлов (DIFF-02): совпадение до конца
+/// либо первая differing позиция с байтами слева/справа.
+/// </summary>
+/// <param name="Identical">true — содержимое идентично.</param>
+/// <param name="Offset">Позиция первого расхождения в байтах (0 если идентичны).</param>
+/// <param name="LeftByte">Байт левого файла в позиции расхождения.</param>
+/// <param name="RightByte">Байт правого файла в позиции расхождения.</param>
+/// <param name="Truncated">true — сравнение остановлено по лимиту размера.</param>
+public sealed record BinaryDiffResult(
+    bool Identical,
+    long Offset,
+    byte LeftByte,
+    byte RightByte,
+    bool Truncated);
+
+/// <summary>
 /// Построчное сравнение двух текстов алгоритмом LCS
 /// (аналог mcdiff: показывает добавленные и удалённые строки).
 /// </summary>
@@ -86,6 +102,91 @@ public static class FileDiff
     public static IReadOnlyList<DiffLine> DiffFiles(
         IFileSystem fs, string leftPath, string rightPath, long maxBytes = 1024 * 1024)
         => Diff(ReadText(fs, leftPath, maxBytes), ReadText(fs, rightPath, maxBytes));
+
+    /// <summary>
+    /// Бинарное сравнение двух файлов (DIFF-02): потоковое чтение без загрузки
+    /// файла целиком. При первом расхождении возвращает его позицию и байты
+    /// слева/справа. Если байты совпадают, но длины файлов различаются —
+    /// файлы считаются отличающимися (расхождение в «хвосте» более длинного).
+    /// </summary>
+    public static BinaryDiffResult DiffFilesBinary(
+        IFileSystem fs, string leftPath, string rightPath, long maxBytes = 64L * 1024 * 1024)
+    {
+        const int chunk = 64 * 1024;
+        var left = fs.OpenRead(leftPath);
+        var right = fs.OpenRead(rightPath);
+        using (left)
+        using (right)
+        {
+            var leftBuf = new byte[chunk];
+            var rightBuf = new byte[chunk];
+            long offset = 0;
+            long read = 0;
+            long totalLeft = 0;
+            long totalRight = 0;
+            while (true)
+            {
+                int nLeft = ReadChunk(left, leftBuf);
+                int nRight = ReadChunk(right, rightBuf);
+                totalLeft += nLeft;
+                totalRight += nRight;
+                int n = Math.Min(nLeft, nRight);
+
+                // Сравнение только в пределах более короткого чанка.
+                if (n > 0)
+                {
+                    int diff = FirstDifference(leftBuf, rightBuf, n);
+                    if (diff < n)
+                        return new BinaryDiffResult(false, offset + diff,
+                            leftBuf[diff], rightBuf[diff], Truncated: false);
+                }
+
+                read += n;
+                offset += n;
+
+                // Короткий файл исчерпан — расхождение: первый байт «хвоста»
+                // длинного файла (позиция offset = конец короткого, индекс n).
+                if (nLeft < nRight)
+                    return new BinaryDiffResult(false, offset, 0, rightBuf[n], Truncated: false);
+                if (nRight < nLeft)
+                    return new BinaryDiffResult(false, offset, leftBuf[n], 0, Truncated: false);
+
+                // Чанки одинаковой длины — двигаемся дальше.
+                if (nLeft == 0 && nRight == 0)
+                {
+                    // Оба файла прочитаны: если длины различались — расхождение
+                    // в «хвосте» более длинного (байты не совпадают: один файл
+                    // закончился, другой — нет; Offset = конец короткого).
+                    if (totalLeft != totalRight)
+                        return new BinaryDiffResult(false, offset, 0, 0, Truncated: false);
+                    return new BinaryDiffResult(true, 0, 0, 0, Truncated: false);
+                }
+                if (read >= maxBytes)
+                    return new BinaryDiffResult(true, 0, 0, 0, Truncated: true);
+            }
+        }
+    }
+
+    /// <summary>Читает порцию данных; возвращает 0 при достижении конца потока.</summary>
+    private static int ReadChunk(Stream stream, byte[] buffer)
+    {
+        int total = 0;
+        while (total < buffer.Length)
+        {
+            int read = stream.Read(buffer.AsSpan(total));
+            if (read == 0) break;
+            total += read;
+        }
+        return total;
+    }
+
+    /// <summary>Индекс первого отличающегося байта в пределах первых <paramref name="length"/> байтов.</summary>
+    private static int FirstDifference(byte[] a, byte[] b, int length)
+    {
+        for (int i = 0; i < length; i++)
+            if (a[i] != b[i]) return i;
+        return length;
+    }
 
     /// <summary>Чтение текста файла с обрезкой по размеру.</summary>
     private static string ReadText(IFileSystem fs, string path, long maxBytes)
