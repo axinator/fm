@@ -148,3 +148,59 @@ public sealed class FileDiffBinaryTests : TempDirFixture
         Assert.Equal((byte)'R', result.RightByte);
     }
 }
+public class FileDiffTwoFsTests
+{
+    private static byte[] MakeBytes(params byte[] data) => data;
+
+    private static void Seed(IFileSystem fs, string dir, string name, byte[] content)
+    {
+        fs.CreateDirectory(dir);
+        fs.WriteAllBytes($"{dir}/{name}", content);
+    }
+
+    [Fact]
+    public void DiffFilesBinary_TwoFileSystems_DetectsDifference()
+    {
+        var left = new InMemoryFileSystem();
+        var right = new InMemoryFileSystem();
+        Seed(left, "/l", "a.bin", MakeBytes(1, 2, 3, 4));
+        Seed(right, "/r", "a.bin", MakeBytes(1, 2, 9, 4));
+
+        var result = FileDiff.DiffFilesBinary(left, "/l/a.bin", right, "/r/a.bin");
+
+        Assert.False(result.Identical);
+        Assert.Equal(2, result.Offset);
+        Assert.Equal((byte)3, result.LeftByte);
+        Assert.Equal((byte)9, result.RightByte);
+    }
+
+    [Fact]
+    public void DiffFilesBinary_TwoFileSystems_IdenticalFiles()
+    {
+        var left = new InMemoryFileSystem();
+        var right = new InMemoryFileSystem();
+        Seed(left, "/l", "a.bin", MakeBytes(1, 2, 3));
+        Seed(right, "/r", "a.bin", MakeBytes(1, 2, 3));
+
+        var result = FileDiff.DiffFilesBinary(left, "/l/a.bin", right, "/r/a.bin");
+
+        Assert.True(result.Identical);
+    }
+
+    [Fact]
+    public void DiffFiles_TwoFileSystems_LineDiff()
+    {
+        var left = new InMemoryFileSystem();
+        var right = new InMemoryFileSystem();
+        left.CreateDirectory("/l");
+        left.WriteAllBytes("/l/a.txt", System.Text.Encoding.UTF8.GetBytes("one\ntwo\nthree\n"));
+        right.CreateDirectory("/r");
+        right.WriteAllBytes("/r/a.txt", System.Text.Encoding.UTF8.GetBytes("one\ntwo\nchanged\n"));
+
+        var lines = FileDiff.DiffFiles(left, "/l/a.txt", right, "/r/a.txt");
+
+        Assert.Contains(lines, l => l.Kind == DiffLineKind.Same && l.Text == "one");
+        Assert.Contains(lines, l => l.Kind == DiffLineKind.Removed && l.Text == "three");
+        Assert.Contains(lines, l => l.Kind == DiffLineKind.Added && l.Text == "changed");
+    }
+}

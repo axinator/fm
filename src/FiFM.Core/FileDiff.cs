@@ -104,6 +104,14 @@ public static class FileDiff
         => Diff(ReadText(fs, leftPath, maxBytes), ReadText(fs, rightPath, maxBytes));
 
     /// <summary>
+    /// Сравнивает два файла на РАЗНЫХ файловых системах (DIFF-01: левая и правая
+    /// панели могут использовать разные ФС — локальный диск, FTP и т.д.).
+    /// </summary>
+    public static IReadOnlyList<DiffLine> DiffFiles(
+        IFileSystem leftFs, string leftPath, IFileSystem rightFs, string rightPath, long maxBytes = 1024 * 1024)
+        => Diff(ReadText(leftFs, leftPath, maxBytes), ReadText(rightFs, rightPath, maxBytes));
+
+    /// <summary>
     /// Бинарное сравнение двух файлов (DIFF-02): потоковое чтение без загрузки
     /// файла целиком. При первом расхождении возвращает его позицию и байты
     /// слева/справа. Если байты совпадают, но длины файлов различаются —
@@ -112,11 +120,31 @@ public static class FileDiff
     public static BinaryDiffResult DiffFilesBinary(
         IFileSystem fs, string leftPath, string rightPath, long maxBytes = 64L * 1024 * 1024)
     {
-        const int chunk = 64 * 1024;
         var left = fs.OpenRead(leftPath);
         var right = fs.OpenRead(rightPath);
         using (left)
         using (right)
+            return DiffBinaryStreams(left, right, maxBytes);
+    }
+
+    /// <summary>
+    /// Бинарное сравнение потоков двух РАЗНЫХ файловых систем (DIFF-01):
+    /// левый и правый потоки могут открываться на разных ФС.
+    /// </summary>
+    public static BinaryDiffResult DiffFilesBinary(
+        IFileSystem leftFs, string leftPath, IFileSystem rightFs, string rightPath, long maxBytes = 64L * 1024 * 1024)
+    {
+        var left = leftFs.OpenRead(leftPath);
+        var right = rightFs.OpenRead(rightPath);
+        using (left)
+        using (right)
+            return DiffBinaryStreams(left, right, maxBytes);
+    }
+
+    /// <summary>Ядро бинарного сравнения: потоковое чтение чанками до первого расхождения.</summary>
+    private static BinaryDiffResult DiffBinaryStreams(Stream left, Stream right, long maxBytes)
+    {
+        const int chunk = 64 * 1024;
         {
             var leftBuf = new byte[chunk];
             var rightBuf = new byte[chunk];

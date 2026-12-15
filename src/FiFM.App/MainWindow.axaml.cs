@@ -1150,7 +1150,8 @@ public partial class MainWindow : Window
             _vm.Active.StatusText = "Выделите файл, который есть в обоих каталогах";
             return;
         }
-        var dialog = new DiffDialog(_fs, pair.Value.Left, pair.Value.Right);
+        // ФС каждой панели: левый и правый файлы могут быть на разных ФС
+        var dialog = new DiffDialog(_vm.Active.FileSystem, pair.Value.Left, _vm.Inactive.FileSystem, pair.Value.Right);
         await dialog.ShowDialog(this);
     }
 

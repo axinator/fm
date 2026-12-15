@@ -697,7 +697,8 @@ public sealed class MainViewModel
         if (entry is null || entry.IsDirectory) return null;
         var otherDir = Inactive.CurrentPath;
         var otherPath = Path.Combine(otherDir, entry.Name);
-        if (!File.Exists(otherPath)) return null;
+        // Проверка через ФС неактивной панели (может быть FTP/SFTP, а не локальный диск)
+        if (!Inactive.FileSystem.Exists(otherPath)) return null;
         return (entry.FullPath, otherPath);
     }
 
