@@ -40,3 +40,16 @@ public sealed class WebDavFsProvider : IFsProvider
     /// <inheritdoc/>
     public IFileSystem Connect(FsConnection connection) => new WebDavFileSystem(connection);
 }
+
+/// <summary>Провайдер Amazon S3 и совместимых объектных хранилищ (SigV4 поверх HttpClient).</summary>
+public sealed class S3FsProvider : IFsProvider
+{
+    /// <inheritdoc/>
+    public string Name => "S3";
+
+    /// <inheritdoc/>
+    public bool CanHandle(FsProtocol protocol) => protocol == FsProtocol.S3;
+
+    /// <inheritdoc/>
+    public IFileSystem Connect(FsConnection connection) => new S3FileSystem(connection);
+}

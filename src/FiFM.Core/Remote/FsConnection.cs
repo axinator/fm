@@ -20,6 +20,9 @@ public enum FsProtocol
 
     /// <summary>WebDAV поверх TLS (HTTPS).</summary>
     WebDavs,
+
+    /// <summary>Amazon S3 (и совместимые: MinIO, Wasabi и т.п.) поверх HTTPS.</summary>
+    S3,
 }
 
 /// <summary>
@@ -46,6 +49,12 @@ public sealed record FsConnection
     /// <summary>Начальный удалённый путь.</summary>
     public string RemotePath { get; init; } = "/";
 
+    /// <summary>Имя бакета (S3 и совместимые хранилища).</summary>
+    public string Bucket { get; init; } = "";
+
+    /// <summary>Регион бакета для подписи AWS SigV4 (S3).</summary>
+    public string Region { get; init; } = "us-east-1";
+
     /// <summary>
     /// Хранилище известных ключей хостов (SEC-02): при SFTP-подключении отпечаток
     /// ключа сервера сверяется с ним; null — проверка отключена (старое поведение).
@@ -65,6 +74,7 @@ public sealed record FsConnection
         FsProtocol.Sftp => 22,
         FsProtocol.WebDav => 80,
         FsProtocol.WebDavs => 443,
+        FsProtocol.S3 => 443,
         _ => 0,
     };
 }
