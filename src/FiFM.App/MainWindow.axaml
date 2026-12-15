@@ -31,6 +31,7 @@
             <MenuItem Header="Переместить... (F6)" Command="{Binding MoveCommand}" />
             <MenuItem Header="Массовое переименование (Ctrl+M)" Command="{Binding MultiRenameCommand}" />
             <MenuItem Header="Упаковать в ZIP… (Ctrl+P)" Command="{Binding PackCommand}" />
+            <MenuItem Header="Тест целостности архива" Command="{Binding TestIntegrityCommand}" />
             <MenuItem Header="Добавить в hotlist" Command="{Binding AddToHotlistCommand}" />
             <Separator />
             <MenuItem Header="Новая папка (F7)" Command="{Binding NewFolderCommand}" />

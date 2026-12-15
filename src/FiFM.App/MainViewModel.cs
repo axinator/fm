@@ -476,6 +476,29 @@ public sealed class MainViewModel
         UpdateAll();
     });
 
+    /// <summary>Тест целостности архива (ARC-06): полное чтение всех
+    /// записей выделенного архива с проверкой контрольных сумм.</summary>
+    public ICommand TestIntegrityCommand => new RelayCommand(async () =>
+    {
+        var entry = GetSingleSelected();
+        if (entry is null || entry.IsDirectory) { Active.StatusText = "Выделите файл архива"; return; }
+        if (InArchive) { Active.StatusText = "Тест целостности недоступен внутри архива"; return; }
+
+        var service = new FiFM.Core.Archives.ArchiveIntegrityService();
+        try
+        {
+            var result = service.Test(entry.FullPath);
+            Active.StatusText = result.IsIntact
+                ? $"Архив цел: проверено {result.EntriesChecked} записей, {result.BytesChecked} байт"
+                : "Архив повреждён: " + string.Join("; ", result.Errors.Take(3));
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Тест целостности не удался: {ex}", "Archives");
+            Active.StatusText = "Тест целостности не удалось: " + ex.Message;
+        }
+    });
+
     /// <summary>Удалить выделенное (F8); подтверждение — по настройке ConfirmDelete;
     /// в корзину — по настройке UseRecycleBin (OPS-04, только локальные ФС).</summary>
     public ICommand DeleteCommand => new RelayCommand(async () =>
