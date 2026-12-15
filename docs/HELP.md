@@ -481,6 +481,22 @@
 - Для FTP-подключений атрибуты не поддерживаются — панель
   сообщает об этом в статусной строке.
 
+### 19.2. Именованные потоки NTFS (META-03, ADS)
+- В Windows файлы на NTFS могут содержать именованные потоки
+  (Alternate Data Streams, ADS), невидимые в обычном режиме.
+- `RealFileSystem` предоставляет операции:
+  - `AdtStreamExists(path, stream)` — существует ли поток;
+  - `ReadAdtStream(path, stream)` — чтение потока (потоковый режим);
+  - `WriteAdtStream(path, stream, data)` — создание/запись потока;
+  - `DeleteAdtStream(path, stream)` — удаление потока;
+  - `ListAdtStreams(path)` — перечисление потоков файла
+    (через `dir /r`; служебные потоки `$DATA`/`$I30` скрываются);
+  - `AdtSupported` — поддержка на текущей платформе.
+- Имена потоков не должны содержать `:`/`*`/`?` — иначе
+  `ArgumentException`; вне Windows вызовы дают
+  `PlatformNotSupportedException`.
+- Основное содержимое файла потоками не затрагивается.
+
 ## 20. Контрольные суммы
 
 Аналог Checksum Files в Total Commander: MD5/SHA1/SHA256 для

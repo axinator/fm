@@ -284,6 +284,109 @@ public sealed class RealFileSystem : IFileSystem
         File.SetAttributes(path, attributes); // File.* работает и для каталогов
     }
 
+    // ===================== Именованные потоки NTFS (META-03, ADS) =====================
+
+    /// <summary>Поддерживаются ли именованные потоки на текущей платформе.</summary>
+    public static bool AdtSupported => OperatingSystem.IsWindows();
+
+    private static void EnsureAdtSupported(string path)
+    {
+        if (!AdtSupported)
+            throw new PlatformNotSupportedException("Именованные потоки NTFS доступны только в Windows");
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        if (!File.Exists(path))
+            throw new FileNotFoundException($"Файл не найден: {path}", path);
+        // Двоеточие диска Windows (C:) допустимо; проверяем часть после диска
+        var part = path.Length >= 2 && path[1] == ':' ? path[2..] : path;
+        if (part.Contains(':'))
+            throw new ArgumentException($"Путь уже содержит именованный поток: {path}");
+    }
+
+    private static string StreamPath(string path, string stream)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(stream);
+        if (stream.Contains(':') || stream.Contains('*') || stream.Contains('?'))
+            throw new ArgumentException($"Недопустимое имя потока: {stream}");
+        return path + ":" + stream;
+    }
+
+    /// <summary>Существует ли именованный поток у файла.</summary>
+    public bool AdtStreamExists(string path, string stream) =>
+        AdtSupported && File.Exists(StreamPath(path, stream));
+
+    /// <summary>Читает содержимое именованного потока (потоковый режим).</summary>
+    public byte[] ReadAdtStream(string path, string stream)
+    {
+        EnsureAdtSupported(path);
+        var full = StreamPath(path, stream);
+        using var fs = File.Open(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var ms = new MemoryStream();
+        fs.CopyTo(ms);
+        return ms.ToArray();
+    }
+
+    /// <summary>Записывает (создаёт/перезаписывает) именованный поток.</summary>
+    public void WriteAdtStream(string path, string stream, byte[] data)
+    {
+        EnsureAdtSupported(path);
+        ArgumentNullException.ThrowIfNull(data);
+        File.WriteAllBytes(StreamPath(path, stream), data);
+    }
+
+    /// <summary>Удаляет именованный поток.</summary>
+    public bool DeleteAdtStream(string path, string stream)
+    {
+        EnsureAdtSupported(path);
+        var full = StreamPath(path, stream);
+        if (!File.Exists(full)) return false;
+        File.Delete(full);
+        return true;
+    }
+
+    /// <summary>
+    /// Перечисляет именованные потоки файла через «dir /r» (Win32 FindFirstFile
+    /// шаблон «файл:*» не поддерживает).
+    /// </summary>
+    public IReadOnlyList<string> ListAdtStreams(string path)
+    {
+        EnsureAdtSupported(path);
+        var result = new List<string>();
+        var psi = new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            // chcp 65001 — чтобы вывод был в UTF-8; «dir /r» показывает именованные потоки
+            Arguments = "/c chcp 65001 >nul & dir /r \"" + path + "\"",
+            RedirectStandardOutput = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        using var proc = System.Diagnostics.Process.Start(psi)
+            ?? throw new InvalidOperationException("Не удалось запустить dir");
+        var baseName = System.IO.Path.GetFileName(path);
+        foreach (var raw in proc.StandardOutput.ReadToEnd().Split('\n'))
+        {
+            // Ищем токен вида «имя_файла:поток» среди слов строки
+            foreach (var token in raw.Split(' ', '\t', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!token.StartsWith(baseName + ":", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var stream = token[(baseName.Length + 1)..];
+                // Токен вида «имя:поток:$DATA» — отрезаем служебную часть
+                var secondColon = stream.IndexOf(':');
+                if (secondColon >= 0) stream = stream[..secondColon];
+                // Служебные потоки NTFS пропускаем
+                if (stream.StartsWith("$DATA", StringComparison.OrdinalIgnoreCase) ||
+                    stream.StartsWith("$I30", StringComparison.OrdinalIgnoreCase) ||
+                    stream.StartsWith("$IndexAllocation", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                result.Add(stream);
+            }
+        }
+        proc.WaitForExit();
+        return result;
+    }
+
     /// <summary>Скрытость каталога: атрибут Hidden (Windows) или имя с точки (Unix).</summary>
     private static bool IsHiddenOnPlatform(FileSystemInfo info)
         => (info.Attributes & FileAttributes.Hidden) != 0
