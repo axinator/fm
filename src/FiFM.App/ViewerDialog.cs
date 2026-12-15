@@ -45,6 +45,8 @@ public sealed class ViewerDialog : Window
         tabs.Items.Add(new TabItem { Header = "Картинка", Content = BuildImageTab(_fs, path) });
         if (Path.GetExtension(path).ToLowerInvariant() == ".pdf")
             tabs.Items.Add(new TabItem { Header = "PDF", Content = BuildPdfTab(_fs, path) });
+        if (MediaExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()))
+            tabs.Items.Add(new TabItem { Header = "Аудио", Content = BuildAudioTab(_fs, path) });
 
         Content = tabs;
     }
@@ -310,6 +312,34 @@ public sealed class ViewerDialog : Window
         catch (Exception ex)
         {
             return Message($"Не удалось загрузить изображение: {ex.Message}");
+        }
+    }
+
+    private static readonly string[] MediaExtensions = [".mp3", ".wav", ".flac", ".ogg", ".mp4", ".mkv", ".avi", ".webm"];
+
+    /// <summary>Вкладка «Аудио» (VIEW-06): сведения о формате и параметрах.</summary>
+    private static Control BuildAudioTab(IFileSystem fs, string path)
+    {
+        try
+        {
+            var data = fs.ReadAllBytes(path);
+            var info = AudioMetaParser.Parse(data);
+            if (info.Format == AudioFormat.Unknown)
+                return Message("Формат не распознан — воспроизведение пока не поддерживается.\nОткрыть файл во внешнем проигрывателе можно двойным щелчком.");
+
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"Формат: {info.Format}");
+            if (info.SampleRateHz > 0) sb.AppendLine($"Частота дискретизации: {info.SampleRateHz} Гц");
+            if (info.Channels > 0) sb.AppendLine($"Каналов: {info.Channels}");
+            if (info.BitDepth > 0) sb.AppendLine($"Разрядность: {info.BitDepth} бит");
+            if (info.DurationSeconds > 0) sb.AppendLine($"Длительность: {info.DurationSeconds:F1} с");
+            sb.AppendLine();
+            sb.AppendLine("Встраиваемое воспроизведение пока не поддерживается.");
+            return MakeReadOnlyBox(sb.ToString());
+        }
+        catch (Exception ex)
+        {
+            return Message($"Не удалось разобрать аудио: {ex.Message}");
         }
     }
 
