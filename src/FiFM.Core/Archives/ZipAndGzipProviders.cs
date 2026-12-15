@@ -52,7 +52,8 @@ public sealed class ZipArchiveProvider : IArchiveProvider
                 ?? throw new FileNotFoundException($"Запись не найдена: {entryName}", entryName);
             if (entry.Length == 0 && entry.FullName.EndsWith('/'))
                 throw new InvalidOperationException($"«{entryName}» — каталог, а не файл.");
-            return entry.Open();
+            // обёртка: при dispose записи освобождается и сам архив (дескрипторы файла)
+            return new EntryStream(zip, entry.Open());
         }
         catch
         {
@@ -109,6 +110,50 @@ public sealed class ZipArchiveProvider : IArchiveProvider
     /// <summary>Открывает ZIP-архив для чтения.</summary>
     private static ZipArchive OpenZip(string archiveFile) =>
         new(System.IO.File.OpenRead(archiveFile), ZipArchiveMode.Read, leaveOpen: false);
+
+    /// <summary>
+    /// VFS-06: поток записи ZIP, который при dispose освобождает и открытый
+    /// архив (ранее дескрипторы файла оставались до сборки мусора).
+    /// </summary>
+    private sealed class EntryStream : Stream
+    {
+        private readonly ZipArchive _zip;
+        private readonly Stream _entry;
+
+        public EntryStream(ZipArchive zip, Stream entry)
+        {
+            _zip = zip;
+            _entry = entry;
+        }
+
+        public override bool CanRead => _entry.CanRead;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => _entry.Length;
+        public override long Position
+        {
+            get => _entry.Position;
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => _entry.Read(buffer, offset, count);
+        public override int Read(Span<byte> buffer) => _entry.Read(buffer);
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _entry.Dispose();
+                _zip.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+    }
 }
 
 /// <summary>
