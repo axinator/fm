@@ -121,6 +121,9 @@ public sealed class AppConfig
     /// <summary>Метки и рейтинг файлов (PNL-08): JSON-словарь TagService.</summary>
     public string TagsJson { get; set; } = string.Empty;
 
+    /// <summary>Раскладки колонок per-folder (PNL-07): JSON ColumnPresetStore.ToJson().</summary>
+    public string ColumnPresetsJson { get; set; } = string.Empty;
+
     /// <summary>Переопределения горячих клавиш (id команды → жест, UI-03).</summary>
     public Dictionary<string, string> HotkeyOverrides { get; set; } = new(StringComparer.Ordinal);
 
@@ -177,6 +180,7 @@ public sealed class AppConfig
         Language = Language,
         SyncNavMode = SyncNavMode,
         TagsJson = TagsJson,
+        ColumnPresetsJson = ColumnPresetsJson,
         PluginSettings = new Dictionary<string, string>(PluginSettings, StringComparer.Ordinal),
     };
 }

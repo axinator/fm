@@ -111,6 +111,8 @@
                 </MenuItem>
                 <MenuItem Header="Быстрый фильтр активной панели… (PNL-11)" Click="OnQuickFilterClicked" />
                 <MenuItem Header="Группировка активной панели… (PNL-14)" Click="OnGroupPanelClicked" />
+                <MenuItem Header="Запомнить раскладку колонок текущей папки (PNL-07)" Click="OnSaveColumnPresetClicked" />
+                <MenuItem Header="Сбросить раскладку колонок текущей папки (PNL-07)" Click="OnResetColumnPresetClicked" />
                 <MenuItem Header="Временная шкала…" Click="OnTimelineClicked" />
                 <Separator />
                 <MenuItem Header="Синхронная навигация панелей" Click="OnSyncNavModeClicked">

@@ -1230,6 +1230,40 @@ public partial class MainWindow : Window
         _vm.Active.StatusText = "Готово";
     }
 
+    /// <summary>«Запомнить раскладку колонок текущей папки» (PNL-07).</summary>
+    private void OnSaveColumnPresetClicked(object? sender, RoutedEventArgs e)
+    {
+        var panel = _vm.Active;
+        if (string.IsNullOrWhiteSpace(panel.CurrentPath))
+        {
+            panel.StatusText = "Нет каталога для сохранения раскладки";
+            return;
+        }
+        var store = new ColumnPresetStore();
+        store.FromJson(_vm.Config.ColumnPresetsJson);
+        store.Set(panel.CurrentPath, panel.Columns.Columns);
+        _vm.Config.ColumnPresetsJson = store.ToJson();
+        panel.StatusText = $"Раскладка колонок запомнена: {panel.CurrentPath}";
+    }
+
+    /// <summary>«Сбросить раскладку колонок текущей папки» (PNL-07).</summary>
+    private void OnResetColumnPresetClicked(object? sender, RoutedEventArgs e)
+    {
+        var panel = _vm.Active;
+        if (string.IsNullOrWhiteSpace(panel.CurrentPath))
+        {
+            panel.StatusText = "Нет каталога для сброса раскладки";
+            return;
+        }
+        var store = new ColumnPresetStore();
+        store.FromJson(_vm.Config.ColumnPresetsJson);
+        var removed = store.Remove(panel.CurrentPath);
+        _vm.Config.ColumnPresetsJson = store.ToJson();
+        panel.StatusText = removed
+            ? $"Раскладка колонок сброшена: {panel.CurrentPath}"
+            : $"Сохранённой раскладки нет: {panel.CurrentPath}";
+    }
+
     /// <summary>«Открыть с помощью…» (CMD-07): список внешних инструментов.</summary>
     private async void OnExternalToolsClicked(object? sender, RoutedEventArgs e)
     {
