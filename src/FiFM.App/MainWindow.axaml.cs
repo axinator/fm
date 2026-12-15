@@ -228,8 +228,10 @@ public partial class MainWindow : Window
         if (_baseFontSize <= 0 && LeftList is not null) _baseFontSize = LeftList.FontSize;
         if (_baseFontSize <= 0) return;
         var size = _baseFontSize * _uiScale;
-        LeftList.FontSize = size;
-        RightList.FontSize = size;
+        var list = LeftList;
+        if (list is not null) list.FontSize = size;
+        var right = RightList;
+        if (right is not null) right.FontSize = size;
     }
 
     /// <summary>
@@ -912,13 +914,37 @@ public partial class MainWindow : Window
         if (entries.Count == 0) return;
 
         var overwrite = await UiHelpers.ConfirmOverwrite(target.CurrentPath);
+
+        // Прогресс на кнопке окна в панели задач (OS-03)
+        var hwnd = TaskbarHwnd;
+        if (hwnd != IntPtr.Zero)
+            FiFM.Core.TaskbarProgress.SetProgress(hwnd, FiFM.Core.TaskbarProgress.ProgressState.Normal);
+
+        void Report(FiFM.Core.FileOperationProgress progress)
+        {
+            _vm.ReportProgressPublic(progress);
+            if (hwnd != IntPtr.Zero && progress.Total > 0)
+                FiFM.Core.TaskbarProgress.SetProgress(hwnd, FiFM.Core.TaskbarProgress.ProgressState.Normal,
+                    (ulong)progress.Processed, (ulong)progress.Total);
+        }
+
         var result = action == DropAction.Move
-            ? _vm.Operations.Move(entries, target.CurrentPath, overwrite, _vm.ReportProgressPublic)
-            : _vm.Operations.Copy(entries, target.CurrentPath, overwrite, _vm.ReportProgressPublic);
+            ? _vm.Operations.Move(entries, target.CurrentPath, overwrite, Report)
+            : _vm.Operations.Copy(entries, target.CurrentPath, overwrite, Report);
+
+        if (hwnd != IntPtr.Zero)
+            FiFM.Core.TaskbarProgress.ClearProgress(hwnd);
+        // Если окно не в фокусе — мигаем кнопкой в панели задач, чтобы привлечь внимание
+        if (!IsActive && hwnd != IntPtr.Zero)
+            FiFM.Core.TaskbarProgress.Flash(hwnd);
+
         _vm.ReportResultPublic(result);
         _vm.UpdateAll();
         SyncSelectionFromUi();
     }
+
+    /// <summary>Дескриптор окна для прогресса/мигания в панели задач (OS-03).</summary>
+    private IntPtr TaskbarHwnd => TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
 
     /// <summary>Создаёт FileEntry по пути (для приёма перетаскивания).</summary>
     private static FileEntry? ResolveEntryByPath(string path)
