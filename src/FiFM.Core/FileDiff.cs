@@ -146,16 +146,19 @@ public static class FileDiff
     {
         const int chunk = 64 * 1024;
         {
-            var leftBuf = new byte[chunk];
-            var rightBuf = new byte[chunk];
+            // PERF-04: буферы чанков из пула ARRAY — сравнение без лишних аллокаций
+            var leftBuf = System.Buffers.ArrayPool<byte>.Shared.Rent(chunk);
+            var rightBuf = System.Buffers.ArrayPool<byte>.Shared.Rent(chunk);
+            try
+            {
             long offset = 0;
             long read = 0;
             long totalLeft = 0;
             long totalRight = 0;
             while (true)
             {
-                int nLeft = ReadChunk(left, leftBuf);
-                int nRight = ReadChunk(right, rightBuf);
+                int nLeft = ReadChunk(left, leftBuf, chunk);
+                int nRight = ReadChunk(right, rightBuf, chunk);
                 totalLeft += nLeft;
                 totalRight += nRight;
                 int n = Math.Min(nLeft, nRight);
@@ -192,16 +195,22 @@ public static class FileDiff
                 if (read >= maxBytes)
                     return new BinaryDiffResult(true, 0, 0, 0, Truncated: true);
             }
+            }
+            finally
+            {
+                System.Buffers.ArrayPool<byte>.Shared.Return(leftBuf);
+                System.Buffers.ArrayPool<byte>.Shared.Return(rightBuf);
+            }
         }
     }
 
-    /// <summary>Читает порцию данных; возвращает 0 при достижении конца потока.</summary>
-    private static int ReadChunk(Stream stream, byte[] buffer)
+    /// <summary>Читает порцию данных (не более <paramref name="maxLength"/> байт); возвращает 0 при достижении конца потока.</summary>
+    private static int ReadChunk(Stream stream, byte[] buffer, int maxLength)
     {
         int total = 0;
-        while (total < buffer.Length)
+        while (total < maxLength)
         {
-            int read = stream.Read(buffer.AsSpan(total));
+            int read = stream.Read(buffer.AsSpan(total, maxLength - total));
             if (read == 0) break;
             total += read;
         }

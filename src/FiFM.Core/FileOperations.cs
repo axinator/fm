@@ -336,14 +336,23 @@ public sealed class FileOperations
     {
         using var source = sourceFs.OpenRead(sourcePath);
         using var dest = destFs.OpenWrite(destPath);
-        var buffer = new byte[CopyBufferSize];
-        long written = 0;
-        int read;
-        while ((read = source.Read(buffer)) > 0)
+        // PERF-04: буфер берётся из пула ARRAY — меньше аллокаций при копировании
+        var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(CopyBufferSize);
+        try
         {
-            dest.Write(buffer, 0, read);
-            written += read;
-            onBytes?.Invoke(written);
+            long written = 0;
+            int read;
+            // Буфер из пула может быть больше 64 КБ — читаем ровно размер бюджета
+            while ((read = source.Read(buffer.AsSpan(0, CopyBufferSize))) > 0)
+            {
+                dest.Write(buffer, 0, read);
+                written += read;
+                onBytes?.Invoke(written);
+            }
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 
