@@ -43,6 +43,8 @@ public sealed class ViewerDialog : Window
         tabs.Items.Add(new TabItem { Header = "Текст", Content = BuildTextTab(_fs, path) });
         tabs.Items.Add(new TabItem { Header = "Hex", Content = BuildHexTab(_fs, path) });
         tabs.Items.Add(new TabItem { Header = "Картинка", Content = BuildImageTab(_fs, path) });
+        if (Path.GetExtension(path).ToLowerInvariant() == ".pdf")
+            tabs.Items.Add(new TabItem { Header = "PDF", Content = BuildPdfTab(_fs, path) });
 
         Content = tabs;
     }
@@ -308,6 +310,32 @@ public sealed class ViewerDialog : Window
         catch (Exception ex)
         {
             return Message($"Не удалось загрузить изображение: {ex.Message}");
+        }
+    }
+
+    /// <summary>Вкладка «PDF» (VIEW-05): сводка документа и текстовый фрагмент.</summary>
+    private static Control BuildPdfTab(IFileSystem fs, string path)
+    {
+        try
+        {
+            var data = fs.ReadAllBytes(path);
+            var info = PdfReader.Analyze(data);
+            if (!info.HeaderOk)
+                return Message("Файл не похож на PDF (нет заголовка %PDF-).\nПолноценный рендеринг PDF пока не поддерживается.");
+
+            var preview = info.TextPreview.Length > 0
+                ? info.TextPreview
+                : "Текстовый фрагмент не извлечён (потоки, вероятно, сжаты).";
+            var box = MakeReadOnlyBox(
+                $"Заголовок: %PDF-{info.VersionText}\n"
+                + $"Страниц (оценка): {info.PageCount}\n"
+                + "\n--- текстовый фрагмент ---\n"
+                + preview);
+            return box;
+        }
+        catch (Exception ex)
+        {
+            return Message($"Не удалось разобрать PDF: {ex.Message}");
         }
     }
 
