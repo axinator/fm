@@ -41,6 +41,9 @@ public sealed class FileOperations
         _trash = trash;
     }
 
+    /// <summary>Сервис сохранения атрибутов/прав при копировании (OPS-13); null — не сохранять.</summary>
+    public AttributePreserver? AttributePreserver { get; set; }
+
     /// <summary>Создать каталог. Возвращает результат с описанием ошибки при неудаче.</summary>
     public OperationResult CreateDirectory(string path, string name)
     {
@@ -222,6 +225,30 @@ public sealed class FileOperations
             }
         }
         progress?.Invoke(new FileOperationProgress(items.Count, items.Count, string.Empty));
+
+        // OPS-13: сохранение атрибутов и прав после копирования между ФС
+        if (AttributePreserver is not null)
+        {
+            foreach (var item in items)
+            {
+                try
+                {
+                    var dest = Combine(destFs, destDir, item.Name);
+                    if (AttributePreserver.SupportsPreservation(sourceFs, destFs))
+                    {
+                        if (item.IsDirectory)
+                            AttributePreserver.PreserveDirectory(sourceFs, destFs, item.FullPath, dest);
+                        else
+                            AttributePreserver.Preserve(sourceFs, destFs, item.FullPath, dest);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"Не удалось сохранить атрибуты '{item.Name}': {ex.Message}");
+                }
+            }
+        }
+
         return errors.Count == 0 ? OperationResult.Ok(done) : OperationResult.Fail(done, errors);
     }
 
@@ -442,7 +469,7 @@ public sealed class FileOperations
     }
 
     /// <summary>Соединяет каталог и имя; для POSIX-ФС (FTP/SFTP) — через «/».</summary>
-    private static string Combine(IFileSystem fs, string dir, string name)
+    internal static string Combine(IFileSystem fs, string dir, string name)
         => fs.SupportsPosixPaths
             ? (dir.EndsWith('/', StringComparison.Ordinal) ? dir + name : dir + "/" + name)
             : Path.Combine(dir, name);
