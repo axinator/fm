@@ -4,6 +4,12 @@
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- PERF-05: reflection-сериализация JSON (портативная конфигурация, профили, ключи)
+         и загрузка плагинов (AssemblyLoadContext) — проектные особенности FiFM.
+         Сборка не помечена IsTrimmable, поэтому при TrimMode=partial она не тримится —
+         предупреждения триммера о reflection в ней (IL2026/IL2062/IL2072) не указывают
+         на реальный риск и подавляются, чтобы релизная публикация была чистой. -->
+    <NoWarn>$(NoWarn);IL2026;IL2062;IL2072</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

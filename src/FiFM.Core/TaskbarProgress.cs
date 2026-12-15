@@ -89,13 +89,19 @@ public static class TaskbarProgress
 
     private static ITaskbarList3? _taskbar;
 
+    // Активация COM через CLSID использует reflection внутри рантайма.
+    // ITaskbarList3 объявлен ComImport: его методы — слоты vtable, а активация
+    // выполняется встроенной COM-поддержкой рантайма, поэтому предупреждения
+    // IL2072/IL2026 для этого вызова — ложные срабатывания триммера.
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static ITaskbarList3 GetTaskbar()
     {
         if (_taskbar is not null) return _taskbar;
         var type = Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11d0-958A-006097C9A090"));
         if (type is null) throw new InvalidOperationException("ITaskbarList3 недоступен");
+#pragma warning disable IL2072, IL2026 // COM-активация через CLSID: ложное срабатывание триммера (ComImport-интерфейс)
         _taskbar = (ITaskbarList3)Activator.CreateInstance(type)!;
+#pragma warning restore IL2072, IL2026
         _taskbar.HrInit();
         return _taskbar;
     }

@@ -53,3 +53,26 @@ jobs:
         with:
           name: perf-summary
           path: perf-summary.txt
+
+  publish:
+    name: Публикация и проверка trimming (PERF-05)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Установка .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      # Базовая single-file публикация + дымовой тест (FiFM.exe --version)
+      - name: Публикация single-file
+        shell: pwsh
+        run: ./scripts/publish.ps1
+
+      # Публикация с IL-триммингом (TrimMode=partial) + дымовой тест.
+      # Артефакты не выгружаются: цель job'а — проверка, что публикация
+      # собирается чисто и запуск --version не падает после тримминга.
+      - name: Публикация с trimming
+        shell: pwsh
+        run: ./scripts/publish.ps1 -Trimmed

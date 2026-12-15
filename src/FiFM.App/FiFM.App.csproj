@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -9,6 +9,12 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <AssemblyName>FiFM</AssemblyName>
+    <!-- PERF-05: XAML-привязки намеренно reflection-ные (AvaloniaUseCompiledBindingsByDefault=false),
+         а COM-активация (панель задач) использует reflection внутри рантайма. При TrimMode=partial
+         сборки FiFM не тримятся, сгенерированный XAML-код сохраняется полностью —
+         привязки и COM работают; предупреждения IL2026/IL2062/IL2072 подавляются,
+         чтобы релизная публикация была чистой. Переход на compiled bindings — отдельная задача. -->
+    <NoWarn>$(NoWarn);IL2026;IL2062;IL2072</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
