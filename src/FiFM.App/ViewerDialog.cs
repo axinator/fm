@@ -81,6 +81,14 @@ public sealed class ViewerDialog : Window
             return Message("Файл похож на бинарный — смотрите вкладку «Hex».");
 
         var box = MakeReadOnlyBox(string.Empty);
+        var highlight = MakeHighlightedBox();
+        highlight.IsVisible = false;
+        var highlightScroll = new ScrollViewer
+        {
+            Content = highlight,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
         var status = new TextBlock
         {
             VerticalAlignment = VerticalAlignment.Center,
@@ -88,20 +96,52 @@ public sealed class ViewerDialog : Window
         };
         var more = new Button { Content = "Загрузить ещё", MinWidth = 130 };
 
+        // VIEW-01: переключатель подсветки синтаксиса (текст перерисовывается)
+        var syntax = new CheckBox
+        {
+            Content = "Подсветка синтаксиса",
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0),
+        };
+        var lastText = string.Empty;
+        syntax.IsCheckedChanged += (_, _) =>
+        {
+            if (syntax.IsChecked == true)
+            {
+                RenderHighlighted(highlight, box.Text ?? string.Empty);
+                box.IsVisible = false;
+                highlightScroll.IsVisible = true;
+            }
+            else
+            {
+                highlightScroll.IsVisible = false;
+                box.IsVisible = true;
+            }
+        };
+
         // Стартовая загрузка: до TextLimit байт (или весь файл)
         LoadChunk(box, source, status, more, initial: true);
 
-        more.Click += (_, _) => LoadChunk(box, source, status, more, initial: false);
+        // VIEW-01: после догрузки обновляем и подсвеченную копию
+        more.Click += (_, _) =>
+        {
+            LoadChunk(box, source, status, more, initial: false);
+            lastText = box.Text ?? string.Empty;
+            if (syntax.IsChecked == true) RenderHighlighted(highlight, lastText);
+        };
 
         var bottom = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
         DockPanel.SetDock(more, Dock.Right);
+        DockPanel.SetDock(syntax, Dock.Right);
         bottom.Children.Add(more);
+        bottom.Children.Add(syntax);
         bottom.Children.Add(status);
 
         var root = new DockPanel { Margin = new Thickness(8) };
         DockPanel.SetDock(bottom, Dock.Bottom);
         root.Children.Add(bottom);
         root.Children.Add(box);
+        root.Children.Add(highlightScroll);
         return root;
     }
 
@@ -129,6 +169,38 @@ public sealed class ViewerDialog : Window
             : $"Файл показан полностью ({FormatSize(source.FileSize)})";
         more.IsVisible = source.HasMore;
         more.IsEnabled = source.HasMore;
+    }
+
+    /// <summary>Создаёт подсвеченное поле просмотра (VIEW-01): только чтение, моноширинный.</summary>
+    private static TextBlock MakeHighlightedBox() => new()
+    {
+        FontFamily = MonoFont,
+        Margin = new Thickness(0),
+        TextWrapping = TextWrapping.NoWrap,
+    };
+
+    /// <summary>
+    /// Перерисовывает текст с подсветкой синтаксиса (VIEW-01) в поле
+    /// highlight: токены SyntaxHighlighter раскрашиваются Inlines-ом.
+    /// </summary>
+    private static void RenderHighlighted(TextBlock highlight, string text)
+    {
+        highlight.Inlines.Clear();
+        foreach (var token in SyntaxHighlighter.Tokenize(text))
+        {
+            var run = new Avalonia.Controls.Documents.Run(text.Substring(token.Start, token.Length))
+            {
+                FontFamily = MonoFont,
+            };
+            switch (token.Type)
+            {
+                case TokenType.Keyword: run.Foreground = Brushes.Blue; break;
+                case TokenType.String: run.Foreground = Brushes.Firebrick; break;
+                case TokenType.Comment: run.Foreground = Brushes.SeaGreen; break;
+                case TokenType.Number: run.Foreground = Brushes.DarkMagenta; break;
+            }
+            highlight.Inlines.Add(run);
+        }
     }
 
     /// <summary>Читаемый размер в байтах: «КБ»/«МБ».</summary>
