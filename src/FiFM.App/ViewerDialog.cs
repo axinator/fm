@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using FiFM.Core;
+using FiFM.Core.Plugins;
 
 namespace FiFM.App;
 
@@ -26,6 +27,7 @@ public sealed class ViewerDialog : Window
     // Лимиты чтения
     private const int TextLimit = 1024 * 1024;   // текст: стартовый лимит (VIEW-07)
     private const int HexLimit = 256 * 1024;     // hex: 256 КБ
+    private const long PluginLimit = 4 * 1024 * 1024; // плагин: 4 МБ (VIEW-09)
 
     /// <summary>Создаёт просмотрщик файла.</summary>
     /// <param name="path">Путь просматриваемого файла.</param>
@@ -48,7 +50,31 @@ public sealed class ViewerDialog : Window
         if (MediaExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()))
             tabs.Items.Add(new TabItem { Header = "Аудио", Content = BuildAudioTab(_fs, path) });
 
+        // VIEW-09: вкладка плагина просмотра, если есть подходящий IListerPlugin
+        var plugin = PluginRegistry.Resolve(path);
+        if (plugin != null)
+            tabs.Items.Add(new TabItem { Header = $"Плагин: {plugin.Name}", Content = BuildPluginTab(plugin, path) });
+
         Content = tabs;
+    }
+
+    /// <summary>Реестр плагинов просмотра (VIEW-09): заполняется при старте приложения.</summary>
+    public static ViewerPluginRegistry PluginRegistry { get; } = new();
+
+    /// <summary>
+    /// Вкладка плагина просмотра (VIEW-09): показывает текст, полученный
+    /// от IListerPlugin; ошибки и таймауты обёрнуты в PluginSafety.ShowSafely.
+    /// </summary>
+    private static Control BuildPluginTab(IListerPlugin plugin, string path)
+    {
+        var text = PluginSafety.ShowSafely(plugin, path, PluginLimit);
+        return new TextBox
+        {
+            Text = text,
+            IsReadOnly = true,
+            FontFamily = MonoFont,
+            AcceptsReturn = true,
+        };
     }
 
     /// <summary>Поток источника текстовой вкладки (VIEW-07) — закрываем с окном.</summary>
