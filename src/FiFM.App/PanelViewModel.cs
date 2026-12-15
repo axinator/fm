@@ -55,7 +55,9 @@ public sealed class PanelViewModel : INotifyPropertyChanged
         // Стиль Total Commander: «..» первым, если есть родительский каталог
         if (_model.HasParentDirectory)
             Items.Add(Wrap(FileEntry.ParentEntry));
-        foreach (var e in sorted) Items.Add(Wrap(e));
+        // Быстрый фильтр (PNL-11): отсекает записи по словам в имени.
+        var visible = QuickFilter.Apply(sorted, _quickQuery);
+        foreach (var e in visible) Items.Add(Wrap(e));
     }
 
     /// <summary>Оборачивает элемент в строку панели с подсветкой по правилам.</summary>
@@ -83,6 +85,23 @@ public sealed class PanelViewModel : INotifyPropertyChanged
     {
         get => _model.FilterMask;
         set { _model.FilterMask = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); _model.Refresh(); }
+    }
+
+    private string _quickQuery = string.Empty;
+
+    /// <summary>
+    /// Строка быстрого фильтра (PNL-11): слова через пробел, «-слово» — исключение.
+    /// Применяется поверх отсортированного списка при перестроении Items.
+    /// </summary>
+    public string QuickQuery
+    {
+        get => _quickQuery;
+        set
+        {
+            if (_quickQuery == value) return;
+            _quickQuery = value ?? string.Empty;
+            Refresh();
+        }
     }
 
     /// <summary>Модель панели (доступ для операций).</summary>

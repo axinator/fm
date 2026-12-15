@@ -1198,6 +1198,18 @@ public partial class MainWindow : Window
         _vm.Active.StatusText = $"Режим отображения: {label}";
     }
 
+    /// <summary>«Быстрый фильтр активной панели…» (PNL-11): слова через пробел, «-слово» исключает.</summary>
+    private async void OnQuickFilterClicked(object? sender, RoutedEventArgs e)
+    {
+        var query = await UiHelpers.AskText(
+            "Быстрый фильтр",
+            "Слова через пробел; «-слово» исключает. Пример: отчёт -черновик",
+            _vm.Active.QuickQuery);
+        if (query is null) return;
+        _vm.Active.QuickQuery = query;
+        _vm.Active.StatusText = QuickFilter.Describe(query);
+    }
+
     /// <summary>«Открыть с помощью…» (CMD-07): список внешних инструментов.</summary>
     private async void OnExternalToolsClicked(object? sender, RoutedEventArgs e)
     {

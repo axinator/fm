@@ -109,6 +109,7 @@
                     <MenuItem Header="Компактно" Click="OnViewModeCompactClicked" />
                     <MenuItem Header="Плитки" Click="OnViewModeTilesClicked" />
                 </MenuItem>
+                <MenuItem Header="Быстрый фильтр активной панели… (PNL-11)" Click="OnQuickFilterClicked" />
                 <MenuItem Header="Временная шкала…" Click="OnTimelineClicked" />
                 <Separator />
                 <MenuItem Header="Синхронная навигация панелей" Click="OnSyncNavModeClicked">
