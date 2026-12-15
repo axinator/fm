@@ -61,11 +61,40 @@ public sealed record AdvancedSearchOptions
 }
 
 /// <summary>Результат расширенного поиска с дополнительной информацией
-/// (номер строки совпадения или номер группы дубликата).</summary>
-public sealed record AdvancedSearchHit(string FullPath, string Directory, FileEntry Entry, string? MatchInfo);
+/// (номер строки совпадения или номер группы дубликата).
+/// GroupId (SRCH-06) — номер группы дубликата (null для обычных режимов поиска).</summary>
+public sealed record AdvancedSearchHit(
+    string FullPath, string Directory, FileEntry Entry, string? MatchInfo, int? GroupId = null);
 
 /// <summary>Результат расширенного поиска: совпадения и ошибки доступа.</summary>
 public sealed record AdvancedSearchResult(IReadOnlyList<AdvancedSearchHit> Hits, IReadOnlyList<string> Errors);
+
+/// <summary>
+/// SRCH-06 «Дубликаты 2.0»: группа файлов-дубликатов с размерами
+/// и объёмом «съеденного» места (сумма размеров всех копий,
+/// кроме первой — рекомендации оставить ORIGINAL — первый файл).
+/// </summary>
+public sealed record DuplicateGroup(
+    int Number, long FileSize, IReadOnlyList<string> FilePaths)
+{
+    /// <summary>Объём места, занимаемого копиями (все файлы, кроме первого).</summary>
+    public long WastedBytes => FileSize * (FilePaths.Count - 1);
+
+    /// <summary>Человекочитаемое описание группы.</summary>
+    public string Describe() =>
+        $"Группа {Number}: {FilePaths.Count} файлов по {FileSize} байт, " +
+        $"копии занимают {FileEntry.FormatSize(WastedBytes)}";
+}
+
+/// <summary>Результат поиска дубликатов с групповой сводкой (SRCH-06).</summary>
+public sealed record DuplicateSearchResult(
+    IReadOnlyList<AdvancedSearchHit> Hits,
+    IReadOnlyList<string> Errors,
+    IReadOnlyList<DuplicateGroup> Groups)
+{
+    /// <summary>Общий объём «съеденного» места всеми копиями (байты).</summary>
+    public long TotalWastedBytes => Groups.Sum(g => g.WastedBytes);
+}
 
 /// <summary>
 /// Расширенный поиск файлов (Поиск 2.0, аналог TC Search / MC Find File):
@@ -190,6 +219,31 @@ public sealed class AdvancedSearchService
         return new AdvancedSearchResult(hits, errors);
     }
 
+    /// <summary>
+    /// SRCH-06 «Дубликаты 2.0»: поиск дубликатов с групповой сводкой —
+    /// группы файлов, их размеры и объём «съеденного» места.
+    /// Алгоритм трёхэтапный: размер → хеш первых 64 КБ → полное сравнение.
+    /// </summary>
+    public DuplicateSearchResult FindDuplicateGroups(
+        string root, AdvancedSearchOptions options,
+        Action<string>? onProgress = null, CancellationToken cancellationToken = default)
+    {
+        var result = FindDuplicates(root, options, onProgress, cancellationToken);
+
+        var groups = new List<DuplicateGroup>();
+        var byGroup = result.Hits
+            .Where(h => h.GroupId is not null)
+            .GroupBy(h => h.GroupId!.Value)
+            .OrderBy(g => g.Key);
+        foreach (var g in byGroup)
+        {
+            groups.Add(new DuplicateGroup(
+                g.Key, g.First().Entry.Size, g.Select(h => h.FullPath).ToList()));
+        }
+
+        return new DuplicateSearchResult(result.Hits, result.Errors, groups);
+    }
+
     // ─── Поиск дубликатов ───────────────────────────────────────────────
 
     private AdvancedSearchResult FindDuplicates(
@@ -234,7 +288,7 @@ public sealed class AdvancedSearchService
                     groupNo++;
                     foreach (var (entry, dir) in group)
                         hits.Add(new AdvancedSearchHit(entry.FullPath, dir, entry,
-                            $"группа {groupNo} ({group.Count} файлов)"));
+                            $"группа {groupNo} ({group.Count} файлов)", groupNo));
                 }
             }
         }

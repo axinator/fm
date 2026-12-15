@@ -341,6 +341,9 @@ public sealed class SearchDialog : Window
             };
             buttons.Children.Add(MakeButton("Найти", Run));
             buttons.Children.Add(MakeButton("Копировать в панель", CopyToActive));
+            // SRCH-06: на вкладке дубликатов — удаление копий (кроме оригиналов)
+            if (_mode == SearchMode.Duplicates)
+                buttons.Children.Add(MakeButton("Удалить дубликаты", () => _ = DeleteDuplicates()));
             buttons.Children.Add(MakeButton("Закрыть", () => _parent.Close()));
 
             // Ряд профилей (SRCH-02): выбор, сохранение и экспорт отчёта
@@ -387,20 +390,98 @@ public sealed class SearchDialog : Window
 
             try
             {
-                var result = _search.Search((_root.Text ?? "").Trim(), options);
+                // SRCH-06: режим дубликатов использует групповую сводку
+                AdvancedSearchResult result;
+                IReadOnlyList<DuplicateGroup> groups = [];
+                string statusText;
+                if (_mode == SearchMode.Duplicates)
+                {
+                    var dup = _search.FindDuplicateGroups((_root.Text ?? "").Trim(), options);
+                    result = new AdvancedSearchResult(dup.Hits, dup.Errors);
+                    groups = dup.Groups;
+                    var matchCount = dup.Hits.Count;
+                    statusText = BuildStatusText(matchCount, dup.Errors.Count, groups);
+                }
+                else
+                {
+                    result = _search.Search((_root.Text ?? "").Trim(), options);
+                    statusText = BuildStatusText(result.Hits.Count, result.Errors.Count, groups);
+                }
+
                 _hits.AddRange(result.Hits);
                 foreach (var hit in result.Hits)
                     _results.Items.Add(new HitView { Hit = hit });
 
-                var matchCount = _hits.Count;
-                _status.Text = result.Errors.Count == 0
-                    ? $"Найдено: {matchCount}"
-                    : $"Найдено: {matchCount}; пропущено ошибок доступа: {result.Errors.Count}";
+                _status.Text = statusText;
             }
             catch (ArgumentException ex)
             {
                 _status.Text = ex.Message;
             }
+        }
+
+        /// <summary>Формирует строку статуса результата; дубликаты — с объёмом копий (SRCH-06).</summary>
+        private static string BuildStatusText(
+            int matchCount, int errorCount, IReadOnlyList<DuplicateGroup> groups)
+        {
+            var text = $"Найдено: {matchCount}";
+            if (groups.Count > 0)
+            {
+                var wasted = groups.Sum(g => g.WastedBytes);
+                text += $"; групп дубликатов: {groups.Count}; копии занимают {FileEntry.FormatSize(wasted)}";
+            }
+            if (errorCount > 0)
+                text += $"; пропущено ошибок доступа: {errorCount}";
+            return text;
+        }
+
+        /// <summary>
+        /// SRCH-06 «Дубликаты 2.0»: удаление копий дубликатов — из каждой группы
+        /// удаляются все файлы, кроме первого (рекомендация — ORIGINAL);
+        /// перед удалением — подтверждение со сводкой.
+        /// </summary>
+        private async System.Threading.Tasks.Task DeleteDuplicates()
+        {
+            if (_hits.Count == 0)
+            {
+                _status.Text = "Сначала выполните поиск дубликатов";
+                return;
+            }
+
+            var groups = _hits
+                .Where(h => h.GroupId is not null)
+                .GroupBy(h => h.GroupId!.Value)
+                .OrderBy(g => g.Key)
+                .ToList();
+            if (groups.Count == 0)
+            {
+                _status.Text = "Дубликаты не найдены";
+                return;
+            }
+
+            // копия первого файла каждой группы считается оригиналом и не удаляется
+            var copies = groups
+                .SelectMany(g => g.Skip(1))
+                .ToList();
+            var wasted = copies.Sum(h => h.Entry.Size);
+
+            var confirm = await UiHelpers.Confirm("Удаление дубликатов",
+                $"Групп дубликатов: {groups.Count}. " +
+                $"Будут удалены копии (кроме первого файла каждой группы): {copies.Count} файлов, " +
+                $"освобождается {FileEntry.FormatSize(wasted)}. Продолжить?");
+            if (!confirm) return;
+
+            var result = _ops.Delete(copies.Select(h => h.Entry).ToList(), toTrash: true);
+            _status.Text = result.Succeeded
+                ? $"Удалено копий: {result.ProcessedCount}; освобождено {FileEntry.FormatSize(wasted)}"
+                : $"Удалено: {result.ProcessedCount}; ошибок: {result.Errors.Count}";
+
+            // синхронизируем список результатов
+            var deletedPaths = new HashSet<string>(copies.Select(h => h.FullPath));
+            _hits.RemoveAll(h => deletedPaths.Contains(h.FullPath));
+            _results.Items.Clear();
+            foreach (var hit in _hits)
+                _results.Items.Add(new HitView { Hit = hit });
         }
 
         /// <summary>Читает минимальный размер из поля (0 при ошибке).</summary>
