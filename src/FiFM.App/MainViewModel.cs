@@ -499,6 +499,59 @@ public sealed class MainViewModel
         }
     });
 
+    /// <summary>Создать зашифрованный архив .fifa из выделенных (ARC-04).</summary>
+    public ICommand CreateEncryptedArchiveCommand => new RelayCommand(async () =>
+    {
+        var items = GetSelectedItems();
+        if (items.Count == 0) { Active.StatusText = "Нечего упаковывать"; return; }
+        if (InArchive) { Active.StatusText = "Шифрование недоступно внутри архива"; return; }
+
+        var password = await UiHelpers.AskText("Шифрованный архив", "Пароль архива (.fifa):", "");
+        if (string.IsNullOrEmpty(password)) { Active.StatusText = "Создание отменено"; return; }
+
+        try
+        {
+            var dest = await UiHelpers.AskText("Шифрованный архив", "Путь нового архива (.fifa):",
+                Path.Combine(Active.CurrentPath, "archive.fifa"));
+            if (string.IsNullOrWhiteSpace(dest)) { Active.StatusText = "Создание отменено"; return; }
+
+            var service = new FiFM.Core.Archives.EncryptedArchiveService(Active.FileSystem);
+            var count = service.Create(dest, items.Select(e => e.FullPath).ToList(), password);
+            Active.StatusText = $"Зашифрованный архив создан: {count} записей → {dest}";
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Шифрованный архив не создан: {ex}", "Archives");
+            Active.StatusText = "Ошибка шифрования: " + ex.Message;
+        }
+    });
+
+    /// <summary>Извлечь зашифрованный архив .fifa (ARC-04).</summary>
+    public ICommand ExtractEncryptedArchiveCommand => new RelayCommand(async () =>
+    {
+        var entry = GetSingleSelected();
+        if (entry is null || entry.IsDirectory) { Active.StatusText = "Выделите файл архива .fifa"; return; }
+
+        var password = await UiHelpers.AskText("Извлечение архива", "Пароль архива:", "");
+        if (password is null) { Active.StatusText = "Извлечение отменено"; return; }
+
+        try
+        {
+            var dest = await UiHelpers.AskText("Извлечение архива", "Каталог назначения:",
+                Path.Combine(Active.CurrentPath, Path.GetFileNameWithoutExtension(entry.Name)));
+            if (string.IsNullOrWhiteSpace(dest)) { Active.StatusText = "Извлечение отменено"; return; }
+
+            var service = new FiFM.Core.Archives.EncryptedArchiveService(Active.FileSystem);
+            var count = service.Extract(entry.FullPath, dest, password);
+            Active.StatusText = $"Извлечено записей: {count} → {dest}";
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Извлечение архива не удалось: {ex}", "Archives");
+            Active.StatusText = "Ошибка извлечения: " + ex.Message;
+        }
+    });
+
     /// <summary>Удалить выделенное (F8); подтверждение — по настройке ConfirmDelete;
     /// в корзину — по настройке UseRecycleBin (OPS-04, только локальные ФС).</summary>
     public ICommand DeleteCommand => new RelayCommand(async () =>
