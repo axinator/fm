@@ -150,9 +150,26 @@ dotnet run --project src/FiFM.App   # запуск приложения
 Требования: .NET SDK 11.0+. Приложение работает на Windows и Linux
 (на Linux при первом запуске может понадобиться установленный X11/Wayland).
 
+### Публикация
+
+`scripts/publish.ps1` — self-contained single-file публикация для win-x64
+(артефакты в `release/`, каталог в `.gitignore`):
+
+```powershell
+pwsh scripts/publish.ps1            # single-file → release/win-x64
+pwsh scripts/publish.ps1 -Trimmed   # + TrimMode=partial → release/win-x64-trimmed
+```
+
+Скрипт выполняет дымовой тест (`FiFM.exe --version`, код 0) и не допускает
+предупреждений сборки. Job `publish` в CI запускает оба режима на
+windows-latest. Полный AOT не используется: загрузка плагинов через
+`AssemblyLoadContext` и reflection-сериализация `System.Text.Json`
+несовместимы с AOT; тримминг ограничен `TrimMode=partial` (см.
+docs/PLAN-18-27.md, «Решение по AOT (PERF-05)»).
+
 ## Тестирование
 
-Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 697 тестов):
+Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 1073 тестов):
 
 | Область | Тесты |
 |---|---|
