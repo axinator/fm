@@ -333,6 +333,47 @@ public sealed class MainViewModel
         UpdateAll();
     });
 
+    /// <summary>Создать ссылку на выделенный элемент (OPS-14).</summary>
+    public ICommand CreateLinkCommand => new RelayCommand(async () =>
+    {
+        var entry = GetSingleSelected();
+        if (entry is null) return;
+        if (InArchive) { Active.StatusText = "Создание ссылок внутри архива недоступно"; return; }
+        if (!LinkService.IsSupported) { Active.StatusText = "Ссылки Win32 доступны только в Windows"; return; }
+
+        var type = await UiHelpers.AskText("Создать ссылку",
+            "Тип ссылки (1 — жёсткая на файл, 2 — junction, 3 — симлинк):", "3");
+        if (string.IsNullOrWhiteSpace(type)) return;
+        var name = await UiHelpers.AskText("Создать ссылку", "Имя ссылки:", entry.Name + " — ссылка");
+        if (string.IsNullOrWhiteSpace(name)) return;
+
+        var linkPath = Path.Combine(Active.CurrentPath, name);
+        var links = new LinkService();
+        try
+        {
+            switch (type.Trim())
+            {
+                case "1":
+                    if (entry.IsDirectory) { Active.StatusText = "Жёсткая ссылка создаётся только для файлов"; return; }
+                    links.CreateHardLink(linkPath, entry.FullPath);
+                    break;
+                case "2":
+                    if (!entry.IsDirectory) { Active.StatusText = "Junction создаётся только для каталогов"; return; }
+                    links.CreateJunction(linkPath, entry.FullPath);
+                    break;
+                default:
+                    links.CreateSymbolicLink(linkPath, entry.FullPath, entry.IsDirectory);
+                    break;
+            }
+            Active.StatusText = $"Ссылка создана: {name}";
+        }
+        catch (Exception ex)
+        {
+            Active.StatusText = $"Не удалось создать ссылку: {ex.Message}";
+        }
+        UpdateAll();
+    });
+
     /// <summary>Удалить выделенное (F8); подтверждение — по настройке ConfirmDelete;
     /// в корзину — по настройке UseRecycleBin (OPS-04, только локальные ФС).</summary>
     public ICommand DeleteCommand => new RelayCommand(async () =>
