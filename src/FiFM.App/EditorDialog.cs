@@ -24,6 +24,7 @@ public sealed class EditorDialog : Window
     private readonly IFileSystem _fs;
     private readonly string _path;
     private readonly TextBox _box;
+    private readonly TextBox _searchBox;
     private readonly TextBlock _status;
     private readonly EditorSession? _session; // null — бинарный файл (только чтение)
     private readonly DispatcherTimer _timer;
@@ -80,6 +81,22 @@ public sealed class EditorDialog : Window
                 _session.MarkDirty(DateTime.Now);
         };
 
+        // EDIT-01: поиск по тексту (Enter в поле поиска — следующее вхождение)
+        _searchBox = new TextBox
+        {
+            Watermark = "Поиск… (Ctrl+F)",
+            MinWidth = 220,
+            IsVisible = false,
+        };
+        _searchBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                FindNext();
+                e.Handled = true;
+            }
+        };
+
         _status = new TextBlock
         {
             Text = _binary
@@ -100,6 +117,7 @@ public sealed class EditorDialog : Window
             Orientation = Orientation.Horizontal,
             Spacing = 8,
         };
+        buttons.Children.Add(_searchBox);
         buttons.Children.Add(save);
         buttons.Children.Add(close);
 
@@ -113,6 +131,10 @@ public sealed class EditorDialog : Window
         root.Children.Add(bottomBar);
         root.Children.Add(_box);
         Content = root;
+
+        // EDIT-01: позиция курсора (строка/столбец) — по клику мышью и смене клавиш
+        _box.PointerPressed += (_, _) => UpdateCaretStatus(_box.CaretIndex);
+        _box.KeyUp += (_, _) => UpdateCaretStatus(_box.CaretIndex);
 
         // EDIT-02: сессия автосохранения и таймер опроса (500 мс);
         // EDIT-03: для «только чтение» сессия не создаётся (автосохранение невозможно)
@@ -190,7 +212,7 @@ public sealed class EditorDialog : Window
         }
     }
 
-    /// <summary>Ctrl+S — сохранить файл.</summary>
+    /// <summary>Ctrl+S — сохранить файл; Ctrl+F — показать поиск (EDIT-01).</summary>
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control))
@@ -198,6 +220,44 @@ public sealed class EditorDialog : Window
             Save();
             e.Handled = true;
         }
+        else if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            _searchBox.IsVisible = !_searchBox.IsVisible;
+            if (_searchBox.IsVisible) _searchBox.Focus();
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Ищет следующее вхождение строки поиска и выделяет его.</summary>
+    private void FindNext()
+    {
+        var needle = _searchBox.Text ?? string.Empty;
+        var text = _box.Text ?? string.Empty;
+        if (needle.Length == 0) return;
+        var from = _box.SelectionEnd >= text.Length ? 0 : _box.SelectionEnd;
+        var index = EditorText.Find(text, needle, from);
+        if (index < 0) index = EditorText.Find(text, needle, 0);
+        if (index < 0)
+        {
+            _status.Text = $"Не найдено: {needle}";
+            _status.Foreground = Brushes.Firebrick;
+            return;
+        }
+        _box.SelectionStart = index;
+        _box.SelectionEnd = index + needle.Length;
+        var (line, _) = EditorText.GetLineColumn(text, index);
+        _status.Text = $"Найдено: строка {line}";
+        _status.Foreground = Brushes.Gray;
+    }
+
+    /// <summary>Обновляет статус позиции курсора (EDIT-01).</summary>
+    private void UpdateCaretStatus(int caret)
+    {
+        if (_searchBox.IsVisible) return; // строка поиска занята сообщением
+        var text = _box.Text ?? string.Empty;
+        var (line, column) = EditorText.GetLineColumn(text, caret);
+        _status.Text = $"Строка {line}, столбец {column}";
+        _status.Foreground = Brushes.Gray;
     }
 
     /// <summary>Сохраняет текст с исходной кодировкой и BOM (если он был).</summary>
