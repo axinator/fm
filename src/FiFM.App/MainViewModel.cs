@@ -288,6 +288,9 @@ public sealed class MainViewModel
     /// <summary>Переключить командную строку под панелями (F11, CMD-01); устанавливается окном.</summary>
     public Action? ToggleCommandBar { get; set; }
 
+    /// <summary>Переключение панели быстрого просмотра (PNL-01, Ctrl+Q).</summary>
+    public Action? ToggleQuickView { get; set; }
+
     /// <summary>Открыть палитру пользовательских команд (F12, CMD-03); устанавливается окном.</summary>
     public Action? OpenCommandPaletteDialog { get; set; }
 
@@ -869,6 +872,9 @@ public sealed class MainViewModel
 
     /// <summary>Показать/скрыть командную строку под панелями (F11, CMD-01).</summary>
     public ICommand ToggleCommandBarCommand => new RelayCommand(() => ToggleCommandBar?.Invoke());
+
+    /// <summary>Показать/скрыть панель быстрого просмотра (PNL-01, Ctrl+Q).</summary>
+    public ICommand ToggleQuickViewCommand => new RelayCommand(() => ToggleQuickView?.Invoke());
 
     /// <summary>Открыть палитру пользовательских команд (F12, CMD-03).</summary>
     public ICommand OpenCommandPaletteCommand => new RelayCommand(() => OpenCommandPaletteDialog?.Invoke());

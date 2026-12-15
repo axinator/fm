@@ -129,6 +129,17 @@
                    AutomationProperties.LiveSetting="Assertive"
                    Text="{Binding StatusText}" />
 
+        <!-- ===== Панель быстрого просмотра (PNL-01, Ctrl+Q) ===== -->
+        <StackPanel Name="QuickViewPanel" DockPanel.Dock="Bottom" Margin="0,6,0,0"
+                    Orientation="Vertical" IsVisible="False">
+            <TextBlock Text="Быстрый просмотр" FontWeight="Bold" Margin="0,0,0,2"
+                       AutomationProperties.Name="Заголовок быстрого просмотра" />
+            <TextBox Name="QuickViewText" IsReadOnly="True" Height="140"
+                     AutomationProperties.Name="Содержимое быстрого просмотра"
+                     AcceptsReturn="True" TextWrapping="NoWrap"
+                     FontFamily="Consolas" />
+        </StackPanel>
+
         <!-- ===== Командная строка под панелями (CMD-01, F11) ===== -->
         <StackPanel Name="CommandBar" DockPanel.Dock="Bottom" Margin="0,6,0,0"
                     Orientation="Vertical" IsVisible="False">

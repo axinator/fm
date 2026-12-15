@@ -127,6 +127,7 @@ public partial class MainWindow : Window
         _vm.OpenChecksumDialog = ShowChecksumDialog;
         _vm.OpenPluginsDialog = ShowPluginsDialog;
         _vm.ToggleCommandBar = ToggleCommandBar;
+        _vm.ToggleQuickView = ToggleQuickView;
         _vm.OpenCommandPaletteDialog = ShowCommandPaletteDialog;
         _vm.OpenHotkeysDialog = ShowHotkeysDialog;
 
@@ -592,6 +593,27 @@ public partial class MainWindow : Window
         if (list.SelectedItems is { } sel)
             foreach (var item in sel.OfType<RowModel>())
                 panel.Model.SelectedPaths.Add(item.Entry.FullPath);
+        UpdateQuickView();
+    }
+
+    // ============================ Быстрый просмотр (PNL-01, Ctrl+Q) ============================
+
+    /// <summary>Показать/скрыть панель быстрого просмотра под панелями.</summary>
+    private void ToggleQuickView()
+    {
+        QuickViewPanel.IsVisible = !QuickViewPanel.IsVisible;
+        if (QuickViewPanel.IsVisible) UpdateQuickView();
+    }
+
+    /// <summary>Обновить quick view по выделению активной панели (текст/hex/каталог).</summary>
+    private void UpdateQuickView()
+    {
+        if (!QuickViewPanel.IsVisible) return;
+        var model = _vm.Active.Model;
+        var selected = model.Entries.FirstOrDefault(e => model.SelectedPaths.Contains(e.FullPath) && !e.IsParent);
+        QuickViewText.Text = selected is null
+            ? "(нет выделения)"
+            : new QuickPreviewService(model.FileSystem).BuildPreview(selected);
     }
 
     /// <summary>Самый нижний выбранный индекс списка (-1 если пусто).</summary>

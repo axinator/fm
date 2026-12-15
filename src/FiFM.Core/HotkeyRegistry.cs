@@ -23,6 +23,7 @@ public sealed class HotkeyRegistry
         new("SettingsCommand", "Настройки", "F9"),
         new("SyncCommand", "Синхронизация каталогов", "F10"),
         new("ToggleCommandBarCommand", "Панель команд", "F11"),
+        new("ToggleQuickViewCommand", "Быстрый просмотр", "Ctrl+Q"),
         new("OpenCommandPaletteCommand", "Палитра команд", "F12"),
         new("NewFileCommand", "Новый файл", "Ctrl+N"),
         new("SelectAllCommand", "Выделить всё", "Ctrl+A"),
