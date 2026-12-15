@@ -653,18 +653,28 @@ public partial class MainWindow : Window
         SyncSelectionFromUi();
     }
 
-    /// <summary>Свойства единственного выделенного элемента (Alt+Enter).</summary>
+    /// <summary>
+    /// Свойства выделенного элемента (Alt+Enter): для единственного —
+    /// карточка элемента; для нескольких — сводка по выделению (META-04).
+    /// </summary>
     private void ShowActiveProperties()
     {
-        var entry = _vm.Active.Model.SelectedPaths.Count == 1
-            ? _vm.Active.Model.Entries.FirstOrDefault(x =>
-                string.Equals(x.FullPath, _vm.Active.Model.SelectedPaths.Single(),
-                    OperatingSystem.IsWindows()
-                        ? StringComparison.OrdinalIgnoreCase
-                        : StringComparison.Ordinal))
-            : null;
-        if (entry is not null)
-            UiHelpers.ShowProperties(entry);
+        var selected = _vm.Active.Model.Entries
+            .Where(x => _vm.Active.Model.SelectedPaths.Contains(x.FullPath))
+            .ToList();
+        if (selected.Count == 0)
+        {
+            _vm.Active.StatusText = "Выделите элемент для просмотра свойств";
+            return;
+        }
+        if (selected.Count == 1)
+        {
+            UiHelpers.ShowProperties(selected[0]);
+            return;
+        }
+
+        // Множественное выделение — сводка по выделению (META-04)
+        UiHelpers.ShowSelectionSummary(selected, _vm.Active.FileSystem, _vm.Active.Model.CurrentPath);
     }
 
     // ===================== Drag&drop (межпанельное перетаскивание) =====================

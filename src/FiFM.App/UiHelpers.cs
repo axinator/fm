@@ -97,6 +97,45 @@ public static class UiHelpers
     }
 
     /// <summary>
+    /// Сводка по выделению элементов (META-04): количество файлов и
+    /// каталогов, суммарный размер, скрытые, самый большой файл,
+    /// разбивка по расширениям (топ-10 по убыванию размера).
+    /// </summary>
+    public static void ShowSelectionSummary(IReadOnlyList<FileEntry> selected, IFileSystem fs, string title)
+    {
+        var summary = SelectionSummary.Calculate(fs, selected);
+        var lines = new List<string>
+        {
+            "СВОДКА ПО ВЫДЕЛЕНИЮ",
+            new string('-', 40),
+            $"Элементов: {summary.TotalEntries} (файлов: {summary.Files}, каталогов: {summary.Directories})",
+            $"Суммарный размер: {FileEntry.FormatSize(summary.TotalBytes)} ({summary.TotalBytes} байт)",
+            $"Скрытых элементов: {summary.HiddenCount}",
+        };
+        if (summary.Largest is { } largest)
+            lines.Add($"Самый большой файл: {largest.FullPath} ({FileEntry.FormatSize(largest.Size)})");
+
+        if (summary.Extensions.Count > 0)
+        {
+            lines.Add(string.Empty);
+            lines.Add("По расширениям (убывание размера):");
+            foreach (var stat in summary.Extensions.Take(10))
+                lines.Add($"  {stat.Extension,-12} {stat.Count,6} шт.  {FileEntry.FormatSize(stat.TotalBytes),12}");
+            if (summary.Extensions.Count > 10)
+                lines.Add($"  … и ещё {summary.Extensions.Count - 10} расширений");
+        }
+
+        var dialog = CreateViewerShell($"Свойства выделенного — {title}");
+        dialog.Content = Body(new TextBlock
+        {
+            Text = string.Join("\n", lines),
+            FontFamily = MonoFont,
+            MaxWidth = 620,
+        });
+        _ = ShowModal<object>(dialog);
+    }
+
+    /// <summary>
     /// Диалог свойств элемента (Alt+Enter): имя, путь, тип, размер
     /// (для каталога — рекурсивный подсчёт), дата изменения, атрибуты.
     /// </summary>
