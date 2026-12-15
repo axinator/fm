@@ -34,6 +34,7 @@
             <MenuItem Header="Тест целостности архива" Command="{Binding TestIntegrityCommand}" />
             <MenuItem Header="Зашифровать архив… (.fifa)" Command="{Binding CreateEncryptedArchiveCommand}" />
             <MenuItem Header="Извлечь зашифрованный архив…" Command="{Binding ExtractEncryptedArchiveCommand}" />
+            <MenuItem Header="Многотомный архив…" Command="{Binding CreateMultiVolumeArchiveCommand}" />
             <MenuItem Header="Добавить в hotlist" Command="{Binding AddToHotlistCommand}" />
             <Separator />
             <MenuItem Header="Новая папка (F7)" Command="{Binding NewFolderCommand}" />

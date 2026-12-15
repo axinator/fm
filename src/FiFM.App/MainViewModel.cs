@@ -499,6 +499,34 @@ public sealed class MainViewModel
         }
     });
 
+    /// <summary>Создать многотомный ZIP-архив из выделенных (ARC-05).</summary>
+    public ICommand CreateMultiVolumeArchiveCommand => new RelayCommand(async () =>
+    {
+        var items = GetSelectedItems();
+        if (items.Count == 0) { Active.StatusText = "Нечего упаковывать"; return; }
+        if (InArchive) { Active.StatusText = "Многотомный архив недоступен внутри архива"; return; }
+
+        var sizeText = await UiHelpers.AskText("Многотомный архив", "Размер тома в МБ (например 700):", "700");
+        if (!long.TryParse(sizeText?.Trim(), out var mb) || mb <= 0) { Active.StatusText = "Создание отменено"; return; }
+
+        try
+        {
+            var dest = await UiHelpers.AskText("Многотомный архив", "Имя архива (.zip):",
+                Path.Combine(Active.CurrentPath, "archive.zip"));
+            if (string.IsNullOrWhiteSpace(dest)) { Active.StatusText = "Создание отменено"; return; }
+
+            var service = new FiFM.Core.Archives.MultiVolumeArchiveService(
+                new FiFM.Core.SplitJoinService(Active.FileSystem));
+            service.Create(dest, items.Select(e => e.FullPath).ToList(), volumeSize: mb * 1024 * 1024);
+            Active.StatusText = $"Многотомный архив создан: том {mb} МБ → {Path.GetFileNameWithoutExtension(dest)}.fmvol.json";
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Многотомный архив не создан: {ex}", "Archives");
+            Active.StatusText = "Ошибка создания многотомного архива: " + ex.Message;
+        }
+    });
+
     /// <summary>Создать зашифрованный архив .fifa из выделенных (ARC-04).</summary>
     public ICommand CreateEncryptedArchiveCommand => new RelayCommand(async () =>
     {
