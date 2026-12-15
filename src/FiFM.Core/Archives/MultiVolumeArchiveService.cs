@@ -160,6 +160,6 @@ public sealed class MultiVolumeArchiveService
         string ArchiveName,
         long VolumeSize,
         int VolumeCount,
-        string SourceHash,
+        string? SourceHash,
         DateTimeOffset Created);
 }

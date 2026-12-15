@@ -499,6 +499,57 @@ public sealed class MainViewModel
         }
     });
 
+    /// <summary>Комментарий архива (ARC-09): показать/задать комментарий ZIP.</summary>
+    public ICommand ArchiveCommentCommand => new RelayCommand(async () =>
+    {
+        var entry = GetSingleSelected();
+        if (entry is null || entry.IsDirectory) { Active.StatusText = "Выделите архив"; return; }
+        if (InArchive) { Active.StatusText = "Комментарий недоступен внутри архива"; return; }
+
+        try
+        {
+            var current = FiFM.Core.Archives.ArchiveExtrasService.GetComment(entry.FullPath);
+            var comment = await UiHelpers.AskText("Комментарий архива",
+                string.IsNullOrEmpty(current) ? "Текст комментария:" : "Текущий комментарий:", current);
+            if (comment is null) { Active.StatusText = "Отменено"; return; }
+
+            FiFM.Core.Archives.ArchiveExtrasService.SetComment(entry.FullPath, comment);
+            Active.StatusText = string.IsNullOrEmpty(comment)
+                ? "Комментарий удалён"
+                : "Комментарий записан";
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Комментарий архива не установлен: {ex}", "Archives");
+            Active.StatusText = "Ошибка комментария: " + ex.Message;
+        }
+    });
+
+    /// <summary>Создать SFX-файл из ZIP-архива (ARC-09).</summary>
+    public ICommand CreateSfxCommand => new RelayCommand(async () =>
+    {
+        var entry = GetSingleSelected();
+        if (entry is null || entry.IsDirectory) { Active.StatusText = "Выделите ZIP-архив"; return; }
+        if (InArchive) { Active.StatusText = "SFX недоступен внутри архива"; return; }
+
+        try
+        {
+            var dest = await UiHelpers.AskText("SFX-архив", "Путь SFX-файла (.bat):",
+                Path.Combine(Active.CurrentPath, Path.GetFileNameWithoutExtension(entry.FullPath) + ".bat"));
+            if (string.IsNullOrWhiteSpace(dest)) { Active.StatusText = "Создание отменено"; return; }
+
+            var run = await UiHelpers.AskText("SFX-архив", "Файл для запуска после распаковки (необязательно):", "");
+            FiFM.Core.Archives.ArchiveExtrasService.CreateSfx(entry.FullPath, dest,
+                runAfterExtract: string.IsNullOrWhiteSpace(run) ? null : run.Trim());
+            Active.StatusText = $"SFX-файл создан: {dest}";
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"SFX не создан: {ex}", "Archives");
+            Active.StatusText = "Ошибка создания SFX: " + ex.Message;
+        }
+    });
+
     /// <summary>Создать многотомный ZIP-архив из выделенных (ARC-05).</summary>
     public ICommand CreateMultiVolumeArchiveCommand => new RelayCommand(async () =>
     {
