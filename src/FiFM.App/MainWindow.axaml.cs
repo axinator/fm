@@ -1071,6 +1071,25 @@ public partial class MainWindow : Window
             _vm.NavigateToPath(path);
     }
 
+    /// <summary>«Размер каталога…» (PNL-05): рекурсивный подсчёт активного каталога.</summary>
+    private async void OnDirectorySizeClicked(object? sender, RoutedEventArgs e)
+    {
+        var fs = _vm.Active.FileSystem;
+        var path = _vm.Active.Model.CurrentPath;
+        _vm.Active.StatusText = $"Измеряю {path}…";
+        var result = await Task.Run(() => new DirectorySizeService(fs).Measure(path));
+        var lines = new List<string>
+        {
+            $"Каталог: {path}",
+            $"Размер: {result.SizeText} ({result.TotalBytes:N0} байт)",
+            $"Файлов: {result.FileCount}, каталогов: {result.DirectoryCount}",
+        };
+        if (result.ErrorCount > 0)
+            lines.Add($"Недоступно каталогов: {result.ErrorCount}");
+        await UiHelpers.AskText("Размер каталога", string.Join(Environment.NewLine, lines) + Environment.NewLine + "(закрыть — OK)");
+        _vm.Active.StatusText = "Готово";
+    }
+
     /// <summary>«Открыть с помощью…» (CMD-07): список внешних инструментов.</summary>
     private async void OnExternalToolsClicked(object? sender, RoutedEventArgs e)
     {

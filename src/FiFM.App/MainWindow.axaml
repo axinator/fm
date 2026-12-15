@@ -100,6 +100,7 @@
                 <MenuItem Header="Палитра команд… (F12)" Command="{Binding OpenCommandPaletteCommand}" />
                 <MenuItem Header="Панель кнопок…" Click="OnButtonBarDialogClicked" />
                 <MenuItem Header="Плоский вид… (Ctrl+Shift+B)" Click="OnFlatViewDialogClicked" />
+                <MenuItem Header="Размер каталога…" Click="OnDirectorySizeClicked" />
                 <Separator />
                 <MenuItem Header="Горячие клавиши… (Ctrl+Shift+K)" Command="{Binding HotkeysCommand}" />
             </MenuItem>
