@@ -152,6 +152,21 @@ public interface IFileSystem
     /// </summary>
     void SetFileTimes(string path, DateTime? created, DateTime? lastAccess, DateTime? lastWrite) =>
         throw new NotSupportedException("ФС не поддерживает даты и время");
+
+    /// <summary>
+    /// Читает атрибуты элемента (META-02): только чтение, скрытый,
+    /// системный и др. По умолчанию — не поддерживается; провайдеры
+    /// с поддержкой объявляют флаг <see cref="FsCapabilityKind.Attributes"/>.
+    /// </summary>
+    FileAttributes GetAttributes(string path) =>
+        throw new NotSupportedException("ФС не поддерживает атрибуты");
+
+    /// <summary>
+    /// Устанавливает атрибуты элемента (замена полного набора).
+    /// По умолчанию — не поддерживается.
+    /// </summary>
+    void SetAttributes(string path, FileAttributes attributes) =>
+        throw new NotSupportedException("ФС не поддерживает атрибуты");
 }
 
 /// <summary>Опции отображения содержимого каталога.</summary>

@@ -266,6 +266,24 @@ public sealed class RealFileSystem : IFileSystem
         }
     }
 
+    /// <inheritdoc />
+    public FileAttributes GetAttributes(string path)
+    {
+        if (!Exists(path))
+            throw new FileNotFoundException($"Элемент не найден: {path}", path);
+
+        return File.GetAttributes(path); // File.* работает и для каталогов
+    }
+
+    /// <inheritdoc />
+    public void SetAttributes(string path, FileAttributes attributes)
+    {
+        if (!Exists(path))
+            throw new FileNotFoundException($"Элемент не найден: {path}", path);
+
+        File.SetAttributes(path, attributes); // File.* работает и для каталогов
+    }
+
     /// <summary>Скрытость каталога: атрибут Hidden (Windows) или имя с точки (Unix).</summary>
     private static bool IsHiddenOnPlatform(FileSystemInfo info)
         => (info.Attributes & FileAttributes.Hidden) != 0

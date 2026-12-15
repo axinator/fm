@@ -117,6 +117,7 @@ public partial class MainWindow : Window
         _vm.OpenConnectDialog = ShowConnectDialog;
         _vm.OpenPermissionsDialog = ShowPermissionsDialog;
         _vm.OpenDatesDialog = ShowDatesDialog;
+        _vm.OpenAttributesDialog = ShowAttributesDialog;
         _vm.OpenChecksumDialog = ShowChecksumDialog;
         _vm.OpenPluginsDialog = ShowPluginsDialog;
         _vm.ToggleCommandBar = ToggleCommandBar;
@@ -1289,6 +1290,35 @@ public partial class MainWindow : Window
             return;
         }
         var dialog = new DatesDialog(selected, _vm.Active.FileSystem);
+        dialog.Show(this);
+    }
+
+    /// <summary>
+    /// Диалог «Атрибуты…» (META-02): массовая установка атрибутов
+    /// выделенных элементов; статус — после закрытия диалога.
+    /// </summary>
+    private void ShowAttributesDialog()
+    {
+        var selected = _vm.Active.Model.Entries
+            .Where(x => _vm.Active.Model.SelectedPaths.Contains(x.FullPath))
+            .ToList();
+        if (selected.Count == 0)
+        {
+            _vm.Active.StatusText = "Выделите элементы для изменения атрибутов";
+            return;
+        }
+        if (!AttributeService.Supports(_vm.Active.FileSystem))
+        {
+            _vm.Active.StatusText = "Текущая ФС не поддерживает атрибуты";
+            return;
+        }
+        var dialog = new AttributesDialog(selected, _vm.Active.FileSystem);
+        dialog.Closed += (_, _) =>
+        {
+            if (dialog.AppliedCount > 0)
+                _vm.Active.StatusText = $"Атрибуты: обработано элементов — {dialog.AppliedCount}";
+            _vm.Active.Model.Refresh();
+        };
         dialog.Show(this);
     }
 

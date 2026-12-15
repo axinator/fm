@@ -261,6 +261,9 @@ public sealed class MainViewModel
     /// <summary>Открыть диалог изменения дат (META-01, Ctrl+Shift+E); устанавливается окном.</summary>
     public Action? OpenDatesDialog { get; set; }
 
+    /// <summary>Открыть диалог атрибутов (META-02).</summary>
+    public Action? OpenAttributesDialog { get; set; }
+
     /// <summary>Переключить командную строку под панелями (F11, CMD-01); устанавливается окном.</summary>
     public Action? ToggleCommandBar { get; set; }
 
@@ -556,6 +559,9 @@ public sealed class MainViewModel
 
     /// <summary>Изменение дат выделенных элементов (META-01, Ctrl+Shift+E).</summary>
     public ICommand DatesCommand => new RelayCommand(() => OpenDatesDialog?.Invoke());
+
+    /// <summary>Атрибуты выделенных элементов (META-02, Ctrl+Shift+T).</summary>
+    public ICommand AttributesCommand => new RelayCommand(() => OpenAttributesDialog?.Invoke());
 
     /// <summary>Показать/скрыть командную строку под панелями (F11, CMD-01).</summary>
     public ICommand ToggleCommandBarCommand => new RelayCommand(() => ToggleCommandBar?.Invoke());

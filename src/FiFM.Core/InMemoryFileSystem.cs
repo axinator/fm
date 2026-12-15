@@ -40,7 +40,8 @@ public sealed class InMemoryFileSystem : IFileSystem
         FsCapabilityKind.CopyDirectory |
         FsCapabilityKind.Streaming |
         FsCapabilityKind.ReliableTransport |
-        FsCapabilityKind.FileTimes);
+        FsCapabilityKind.FileTimes |
+        FsCapabilityKind.Attributes);
 
     /// <inheritdoc/>
     public IReadOnlyList<string> GetRoots() => ["/"];
@@ -330,10 +331,21 @@ public sealed class InMemoryFileSystem : IFileSystem
     public void WriteAllText(string path, string text) =>
         WriteAllBytes(path, System.Text.Encoding.UTF8.GetBytes(text));
 
-    /// <summary>Устанавливает атрибуты файла (для тестов скрытых/readonly).</summary>
-    public void SetAttributes(string path, FileAttributes attributes) =>
+    /// <inheritdoc/>
+    /// <remarks>META-02: атрибуты хранятся в словаре; по умолчанию — Normal.</remarks>
+    public void SetAttributes(string path, FileAttributes attributes)
+    {
+        if (!Exists(path))
+            throw new FileNotFoundException($"Элемент не найден: {path}", path);
         _attrs[Normalize(path)] = attributes;
+    }
 
+    /// <inheritdoc/>
+    /// <remarks>META-02: атрибуты хранятся в словаре; по умолчанию — Normal.</remarks>
+    public FileAttributes GetAttributes(string path) =>
+        _attrs.TryGetValue(Normalize(path), out var attributes)
+            ? attributes
+            : FileAttributes.Normal;
     // ==================== Даты и время (META-01) ====================
 
     /// <inheritdoc/>

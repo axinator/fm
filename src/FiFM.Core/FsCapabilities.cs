@@ -57,6 +57,12 @@ public enum FsCapabilityKind
     /// (создание/доступ/запись) — META-01.
     /// </summary>
     FileTimes = 1 << 12,
+
+    /// <summary>
+    /// Поддерживается чтение и установка атрибутов элемента
+    /// (только чтение, скрытый, системный и др.) — META-02.
+    /// </summary>
+    Attributes = 1 << 13,
 }
 
 /// <summary>
@@ -85,6 +91,9 @@ public readonly record struct FsCapabilities(FsCapabilityKind Kind)
     /// <summary>true — поддержка дат/времени (алиас флага FileTimes).</summary>
     public bool SupportsFileTimes => Has(FsCapabilityKind.FileTimes);
 
+    /// <summary>true — поддержка атрибутов элемента (алиас флага Attributes, META-02).</summary>
+    public bool SupportsAttributes => Has(FsCapabilityKind.Attributes);
+
     /// <summary>
     /// Возможности по умолчанию для локальной файловой системы ОС:
     /// POSIX-пути на Unix, права — только на Unix, всё прочее поддерживается.
@@ -100,5 +109,6 @@ public readonly record struct FsCapabilities(FsCapabilityKind Kind)
             FsCapabilityKind.Streaming |
             FsCapabilityKind.ReliableTransport |
             FsCapabilityKind.FileTimes |
+            FsCapabilityKind.Attributes |
             (posix ? FsCapabilityKind.PosixPaths | FsCapabilityKind.UnixPermissions : 0));
 }
