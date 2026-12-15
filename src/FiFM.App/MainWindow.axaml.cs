@@ -1229,13 +1229,52 @@ public partial class MainWindow : Window
         };
 
         var close = new Button { Content = "Закрыть", IsCancel = true, MinWidth = 90 };
+        var install = new Button { Content = "Установить плагин…", MinWidth = 150 };
+        install.Click += async (_, _) =>
+        {
+            // Установка плагина (PLUG-03): выбор DLL через StorageProvider, копирование в plugins/
+            var topLevel = TopLevel.GetTopLevel(this);
+            if (topLevel is null) return;
+            var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Выберите DLL плагина",
+                AllowMultiple = false,
+                FileTypeFilter =
+                [
+                    new FilePickerFileType("Библиотеки DLL") { Patterns = ["*.dll"] },
+                ],
+            });
+            var file = files.Count > 0 ? files[0] : null;
+            if (file is null) return;
+            try
+            {
+                var localPath = file.TryGetLocalPath();
+                if (localPath is null)
+                {
+                    _vm.Active.StatusText = "Не удалось получить локальный путь к DLL";
+                    return;
+                }
+                var catalog = new FiFM.Core.PluginCatalogService(_fs, AppContext.BaseDirectory);
+                if (catalog.Install(localPath))
+                {
+                    _vm.Active.StatusText = $"Плагин «{Path.GetFileName(localPath)}» установлен. Перезапустите FiFM для загрузки.";
+                    install.IsEnabled = false;
+                }
+                else
+                    _vm.Active.StatusText = "Установка плагина не удалась";
+            }
+            catch (Exception ex)
+            {
+                _vm.Active.StatusText = $"Ошибка установки плагина: {ex.Message}";
+            }
+        };
         var panel = new DockPanel { Margin = new Thickness(16), LastChildFill = true };
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
-            Children = { save, close },
+            Children = { install, save, close },
         };
         DockPanel.SetDock(buttons, Dock.Bottom);
         panel.Children.Add(buttons);
