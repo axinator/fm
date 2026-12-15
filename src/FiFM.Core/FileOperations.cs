@@ -149,8 +149,9 @@ public sealed class FileOperations
     /// </summary>
     public OperationResult Copy(IReadOnlyList<FileEntry> items, string destDir,
         bool overwrite, Action<FileOperationProgress>? progress = null,
-        IReadOnlyDictionary<string, string>? renameMap = null)
-        => Transfer(items, destDir, overwrite, move: false, progress, renameMap);
+        IReadOnlyDictionary<string, string>? renameMap = null,
+        TransferFilter? filter = null)
+        => Transfer(items, destDir, overwrite, move: false, progress, renameMap, filter);
 
     /// <summary>
     /// Перемещение элементов. Внутри одного тома выполняется как быстрый rename;
@@ -158,8 +159,9 @@ public sealed class FileOperations
     /// </summary>
     public OperationResult Move(IReadOnlyList<FileEntry> items, string destDir,
         bool overwrite, Action<FileOperationProgress>? progress = null,
-        IReadOnlyDictionary<string, string>? renameMap = null)
-        => Transfer(items, destDir, overwrite, move: true, progress, renameMap);
+        IReadOnlyDictionary<string, string>? renameMap = null,
+        TransferFilter? filter = null)
+        => Transfer(items, destDir, overwrite, move: true, progress, renameMap, filter);
 
     /// <summary>
     /// Перенос между разными файловыми системами (локальная ↔ удалённая):
@@ -170,8 +172,13 @@ public sealed class FileOperations
         IFileSystem destFs, string destDir, bool overwrite, bool deleteSource,
         Action<FileOperationProgress>? progress = null,
         Action<OperationProgress>? byteProgress = null,
-        IReadOnlyDictionary<string, string>? renameMap = null)
+        IReadOnlyDictionary<string, string>? renameMap = null,
+        TransferFilter? filter = null)
     {
+        // OPS-12: маска включения/исключений
+        if (filter is { HasMasks: true })
+            items = filter.Filter(items);
+
         if (!destFs.IsDirectory(destDir))
             return OperationResult.Fail(0, [$"Целевой каталог не найден: {destDir}"]);
 
@@ -192,7 +199,7 @@ public sealed class FileOperations
                 {
                     // Каталог: рекурсивно перечитываем источник и пишем через destFs
                     if (!destFs.Exists(dest)) destFs.CreateDirectory(dest);
-                    CopyCrossDirectory(sourceFs, destFs, item.FullPath, dest, overwrite, byteProgress);
+                    CopyCrossDirectory(sourceFs, destFs, item.FullPath, dest, overwrite, byteProgress, filter);
                     if (deleteSource) sourceFs.DeleteDirectory(item.FullPath);
                 }
                 else
@@ -220,15 +227,19 @@ public sealed class FileOperations
 
     /// <summary>Рекурсивное копирование каталога между разными файловыми системами.</summary>
     private void CopyCrossDirectory(IFileSystem sourceFs, IFileSystem destFs,
-        string sourceDir, string destDir, bool overwrite, Action<OperationProgress>? byteProgress = null)
+        string sourceDir, string destDir, bool overwrite, Action<OperationProgress>? byteProgress = null,
+        TransferFilter? filter = null)
     {
         foreach (var entry in sourceFs.ListDirectory(sourceDir, new DirectoryListOptions(true)))
         {
+            // OPS-12: маска применяется и внутри каталогов
+            if (filter is { HasMasks: true } && !filter.Accept(entry.Name, entry.IsDirectory))
+                continue;
             var dest = Combine(destFs, destDir, entry.Name);
             if (entry.IsDirectory)
             {
                 if (!destFs.Exists(dest)) destFs.CreateDirectory(dest);
-                CopyCrossDirectory(sourceFs, destFs, entry.FullPath, dest, overwrite, byteProgress);
+                CopyCrossDirectory(sourceFs, destFs, entry.FullPath, dest, overwrite, byteProgress, filter);
             }
             else
             {
@@ -359,8 +370,12 @@ public sealed class FileOperations
     /// <summary>Общая реализация копирования/перемещения с прогрессом.</summary>
     private OperationResult Transfer(IReadOnlyList<FileEntry> items, string destDir,
         bool overwrite, bool move, Action<FileOperationProgress>? progress,
-        IReadOnlyDictionary<string, string>? renameMap = null)
+        IReadOnlyDictionary<string, string>? renameMap = null,
+        TransferFilter? filter = null)
     {
+        // OPS-12: маска включения/исключений отбирает элементы до переноса
+        if (filter is { HasMasks: true })
+            items = filter.Filter(items);
         // У удалённых ФС (FTP/SFTP) пути posix-абсолютные, проверка через саму ФС
         var destOk = _fs.SupportsPosixPaths
             ? destDir.StartsWith('/', StringComparison.Ordinal)
