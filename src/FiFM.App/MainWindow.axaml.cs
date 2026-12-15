@@ -1110,6 +1110,22 @@ public partial class MainWindow : Window
         _vm.Active.StatusText = "Готово";
     }
 
+    // ============ Синхронная навигация панелей (PNL-09) ============
+
+    private void OnSyncNavModeClicked(object? sender, RoutedEventArgs e) { /* подменю-заголовок */ }
+
+    private void OnSyncNavOffClicked(object? sender, RoutedEventArgs e) => SetSyncNavMode(SyncNavigation.SyncNavMode.Off, "Выключена");
+
+    private void OnSyncNavMirrorClicked(object? sender, RoutedEventArgs e) => SetSyncNavMode(SyncNavigation.SyncNavMode.Mirror, "Зеркальная");
+
+    private void OnSyncNavRelativeClicked(object? sender, RoutedEventArgs e) => SetSyncNavMode(SyncNavigation.SyncNavMode.Relative, "Относительная");
+
+    private void SetSyncNavMode(SyncNavigation.SyncNavMode mode, string label)
+    {
+        _vm.Config.SyncNavMode = mode;
+        _vm.Active.StatusText = $"Синхронная навигация: {label}";
+    }
+
     /// <summary>«Открыть с помощью…» (CMD-07): список внешних инструментов.</summary>
     private async void OnExternalToolsClicked(object? sender, RoutedEventArgs e)
     {

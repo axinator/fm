@@ -1050,12 +1050,32 @@ public sealed class MainViewModel
     {
         try
         {
+            var oldPath = Active.Model.CurrentPath;
             Active.Model.NavigateTo(path);
+            ApplySyncNavigation(oldPath, path);
             UpdateAll();
         }
         catch (DirectoryNotFoundException)
         {
             Active.StatusText = $"Каталог не найден: {path}";
+        }
+    }
+
+    /// <summary>Повторяет переход на второй панели согласно <see cref="AppConfig.SyncNavMode"/> (PNL-09).</summary>
+    private void ApplySyncNavigation(string oldPath, string newPath)
+    {
+        if (Config.SyncNavMode == SyncNavigation.SyncNavMode.Off) return;
+        var other = ReferenceEquals(Active, _left) ? _right : _left;
+        var target = SyncNavigation.Resolve(Config.SyncNavMode, oldPath, newPath, other.Model.CurrentPath);
+        if (target is null) return;
+        try
+        {
+            if (other.Model.FileSystem.Exists(target) && other.Model.FileSystem.IsDirectory(target))
+                other.Model.NavigateTo(target);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // Целевой каталог недоступен — вторая панель остаётся на месте.
         }
     }
 

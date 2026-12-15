@@ -112,6 +112,9 @@ public sealed class AppConfig
     /// <summary>Внешние инструменты «Открыть с помощью» (CMD-07).</summary>
     public List<ExternalToolEntry> ExternalTools { get; set; } = [];
 
+    /// <summary>Режим синхронной навигации панелей (PNL-09).</summary>
+    public SyncNavigation.SyncNavMode SyncNavMode { get; set; } = SyncNavigation.SyncNavMode.Off;
+
     /// <summary>Переопределения горячих клавиш (id команды → жест, UI-03).</summary>
     public Dictionary<string, string> HotkeyOverrides { get; set; } = new(StringComparer.Ordinal);
 
@@ -164,6 +167,7 @@ public sealed class AppConfig
         SkinsJson = SkinsJson,
         ActiveSkin = ActiveSkin,
         Language = Language,
+        SyncNavMode = SyncNavMode,
         PluginSettings = new Dictionary<string, string>(PluginSettings, StringComparer.Ordinal),
     };
 }

@@ -103,6 +103,12 @@
                 <MenuItem Header="Размер каталога…" Click="OnDirectorySizeClicked" />
                 <MenuItem Header="Дисковый анализ…" Click="OnDiskUsageClicked" />
                 <Separator />
+                <MenuItem Header="Синхронная навигация панелей" Click="OnSyncNavModeClicked">
+                    <MenuItem Header="Выключена" Click="OnSyncNavOffClicked" />
+                    <MenuItem Header="Зеркальная" Click="OnSyncNavMirrorClicked" />
+                    <MenuItem Header="Относительная" Click="OnSyncNavRelativeClicked" />
+                </MenuItem>
+                <Separator />
                 <MenuItem Header="Горячие клавиши… (Ctrl+Shift+K)" Command="{Binding HotkeysCommand}" />
             </MenuItem>
         </Menu>
