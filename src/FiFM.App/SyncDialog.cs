@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Platform.Storage;
 using FiFM.Core;
 
 namespace FiFM.App;
@@ -26,21 +27,30 @@ public sealed class SyncDialog : Window
     private readonly TextBlock _status = new() { Margin = new Thickness(0, 4, 0, 0) };
 
     private readonly List<SyncDiffItem> _items = [];
+    private readonly SyncProfileStore _profiles = new();
+    private readonly AppConfig _config;
+    private readonly ComboBox _profileBox = new() { MinWidth = 160 };
 
     /// <summary>Создаёт диалог синхронизации: каждая панель обслуживается
     /// своей файловой системой (SYNC-04: локальная ↔ удалённая).</summary>
     public SyncDialog(
         IFileSystem leftFs, IFileSystem rightFs,
-        string leftPath, string rightPath)
+        string leftPath, string rightPath,
+        AppConfig config)
     {
         _leftFs = leftFs;
         _rightFs = rightFs;
+        _config = config;
         Title = "Синхронизация каталогов";
         SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         _left.Text = leftPath;
         _right.Text = rightPath;
+
+        // Профили синхронизации (SYNC-03): загрузка из конфигурации
+        _profiles.LoadFromJson(config.SyncProfilesJson);
+        _profileBox.ItemsSource = _profiles.Profiles.Select(p => p.Name).ToList();
         _direction.ItemsSource = new[]
         {
             "Слева направо",
@@ -65,10 +75,17 @@ public sealed class SyncDialog : Window
         pathPanel.Children.Add(_right);
 
         var dirPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(12, 8, 12, 0) };
-        dirPanel.Children.Add(new TextBlock { Text = "Направление:", VerticalAlignment = VerticalAlignment.Center });
-        dirPanel.Children.Add(_direction);
-        dirPanel.Children.Add(_compareContent);
-        dirPanel.Children.Add(compare);
+        dirPanel.Children.Add(new TextBlock { Text = "Профиль:", VerticalAlignment = VerticalAlignment.Center });
+        dirPanel.Children.Add(_profileBox);
+        dirPanel.Children.Add(MakeButton("Применить профиль", ApplyProfile));
+        dirPanel.Children.Add(MakeButton("Сохранить как…", SaveProfileAs));
+        dirPanel.Children.Add(MakeButton("Экспорт отчёта", ExportReport));
+
+        var dirPanel2 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(12, 8, 12, 0) };
+        dirPanel2.Children.Add(new TextBlock { Text = "Направление:", VerticalAlignment = VerticalAlignment.Center });
+        dirPanel2.Children.Add(_direction);
+        dirPanel2.Children.Add(_compareContent);
+        dirPanel2.Children.Add(compare);
 
         var buttons = new StackPanel
         {
@@ -83,12 +100,123 @@ public sealed class SyncDialog : Window
         var panel = new StackPanel { Margin = new Thickness(12), Spacing = 4 };
         panel.Children.Add(pathPanel);
         panel.Children.Add(dirPanel);
+        panel.Children.Add(dirPanel2);
         panel.Children.Add(new TextBlock { Text = "Элементы синхронизации (отметьте нужные):", Margin = new Thickness(0, 8, 0, 0) });
         panel.Children.Add(_list);
         panel.Children.Add(_status);
         panel.Children.Add(buttons);
         Content = panel;
     }
+
+    /// <summary>Создаёт кнопку с русским текстом (единый стиль панелей).</summary>
+    private static Button MakeButton(string text, Action onClick)
+    {
+        var button = new Button { Content = text, MinWidth = 120 };
+        button.Click += (_, _) => onClick();
+        return button;
+    }
+
+    /// <summary>Применяет выбранный профиль: пути, направление, сравнение содержимого.</summary>
+    private void ApplyProfile()
+    {
+        var name = _profileBox.SelectedItem as string;
+        if (name is null) return;
+        var profile = _profiles.Profiles.FirstOrDefault(
+            p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (profile is null) return;
+
+        _left.Text = profile.LeftPath;
+        _right.Text = profile.RightPath;
+        _direction.SelectedIndex = Math.Clamp(profile.DirectionIndex, 0, _direction.Items.Count - 1);
+        _compareContent.IsChecked = profile.CompareContent;
+        _status.Text = $"Профиль «{profile.Name}» применён";
+    }
+
+    /// <summary>Сохраняет текущие параметры как новый профиль или обновляет выбранный.</summary>
+    private void SaveProfileAs()
+    {
+        var name = _profileBox.SelectedItem as string;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            _status.Text = "Выберите имя профиля или введите новое в поле «Профиль»";
+            return;
+        }
+        var profile = new SyncProfile
+        {
+            Name = name,
+            LeftPath = (_left.Text ?? string.Empty).Trim(),
+            RightPath = (_right.Text ?? string.Empty).Trim(),
+            DirectionIndex = _direction.SelectedIndex,
+            CompareContent = _compareContent.IsChecked == true,
+        };
+        var existing = _profiles.Profiles.Any(
+            p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+        var result = existing ? _profiles.Update(profile) : _profiles.Add(profile);
+        _status.Text = result.Succeeded
+            ? $"Профиль «{name}» {(existing ? "обновлён" : "сохранен")}"
+            : string.Join("; ", result.Errors);
+        RefreshProfileList();
+    }
+
+    /// <summary>Перезаполняет ComboBox профилей из хранилища.</summary>
+    private void RefreshProfileList()
+    {
+        var selected = _profileBox.SelectedItem as string;
+        _profileBox.ItemsSource = _profiles.Profiles.Select(p => p.Name).ToList();
+        _profileBox.SelectedItem = selected;
+    }
+
+    /// <summary>Экспортирует последний результат сравнения в текстовый отчёт (SYNC-03).</summary>
+    private void ExportReport()
+    {
+        if (_items.Count == 0)
+        {
+            _status.Text = "Сначала выполните сравнение — отчёт пуст";
+            return;
+        }
+        var left = (_left.Text ?? string.Empty).Trim();
+        var right = (_right.Text ?? string.Empty).Trim();
+        var text = SyncProfileStore.ExportReport(
+            _items, left, right, $"Отчёт синхронизации ({DateTime.Now:yyyy-MM-dd HH:mm:ss})");
+        _ = ExportReportAsync(text);
+    }
+
+    /// <summary>Сохраняет отчёт через системный диалог сохранения файла.</summary>
+    private async System.Threading.Tasks.Task ExportReportAsync(string text)
+    {
+        var storage = Avalonia.Controls.TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage is null)
+        {
+            _status.Text = "Диалог сохранения недоступен";
+            return;
+        }
+
+        try
+        {
+            var file = await storage.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+            {
+                Title = "Экспорт отчёта синхронизации",
+                SuggestedFileName = $"sync-report-{DateTime.Now:yyyyMMdd-HHmmss}.txt",
+                DefaultExtension = "txt",
+                FileTypeChoices =
+                [
+                    new Avalonia.Platform.Storage.FilePickerFileType("Текстовый отчёт") { Patterns = ["*.txt"] },
+                ],
+            });
+            if (file is null) return;
+
+            var path = file.TryGetLocalPath() ?? file.Path.LocalPath;
+            await System.IO.File.WriteAllTextAsync(path, text, System.Text.Encoding.UTF8);
+            _status.Text = $"Отчёт сохранён: {path}";
+        }
+        catch (Exception ex)
+        {
+            _status.Text = $"Не удалось сохранить отчёт: {ex.Message}";
+        }
+    }
+
+    /// <summary>Возвращает JSON профилей для сохранения в конфигурацию (SYNC-03).</summary>
+    public string ExportProfilesJson() => _profiles.SaveToJson();
 
     /// <summary>Запускает сравнение каталогов и заполняет список чекбоксов.</summary>
     private void Compare()

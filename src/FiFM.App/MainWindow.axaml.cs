@@ -1135,8 +1135,11 @@ public partial class MainWindow : Window
     {
         var dialog = new SyncDialog(
             _vm.Left.FileSystem, _vm.Right.FileSystem,
-            _vm.Left.Model.CurrentPath, _vm.Right.Model.CurrentPath);
+            _vm.Left.Model.CurrentPath, _vm.Right.Model.CurrentPath,
+            _vm.Config);
         await dialog.ShowDialog(this);
+        // Сохраняем профили синхронизации (SYNC-03) в конфигурацию
+        _vm.Config.SyncProfilesJson = dialog.ExportProfilesJson();
         // После синхронизации обновляем обе панели
         _vm.RefreshCommand.Execute(null);
     }
