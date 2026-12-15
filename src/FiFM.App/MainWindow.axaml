@@ -82,6 +82,7 @@
                 <MenuItem Header="Синхронизация каталогов… (F10)" Command="{Binding SyncCommand}" />
                 <Separator />
                 <MenuItem Header="Подключиться к серверу… (Ctrl+F8)" Command="{Binding ConnectCommand}" />
+                <MenuItem Header="Выполнить скрипт…" Click="OnRunScriptClicked" />
                 <MenuItem Header="Права файла…" Command="{Binding PermissionsCommand}" />
                 <MenuItem Header="Дата и время… (Ctrl+Shift+E)" Command="{Binding DatesCommand}" />
             <MenuItem Header="Атрибуты… (Ctrl+Shift+T)" Command="{Binding AttributesCommand}" />

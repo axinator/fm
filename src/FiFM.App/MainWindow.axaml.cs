@@ -1020,6 +1020,52 @@ public partial class MainWindow : Window
         RebuildButtonBarPanel();
     }
 
+    /// <summary>«Файлы → Выполнить скрипт…» (CMD-05): выбор файла скрипта и запуск в активной панели.</summary>
+    private async void OnRunScriptClicked(object? sender, RoutedEventArgs e)
+    {
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage is null) return;
+
+        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Выберите скрипт",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Скрипты FiFM") { Patterns = ["*.fifmscript", "*.txt"] },
+                new FilePickerFileType("Все файлы") { Patterns = ["*"] },
+            ],
+        });
+        if (files.Count == 0) return;
+
+        string script;
+        try
+        {
+            script = await System.IO.File.ReadAllTextAsync(files[0].Path.LocalPath);
+        }
+        catch (Exception ex)
+        {
+            _vm.Active.StatusText = $"Не удалось прочитать скрипт: {ex.Message}";
+            return;
+        }
+
+        var engine = new FiFM.Core.ScriptEngine(_vm.Active.FileSystem);
+        var result = engine.Run(script, _vm.Active.CurrentPath);
+
+        if (!IsCommandBarVisible()) ToggleCommandBar();
+        var output = new System.Text.StringBuilder();
+        output.AppendLine($"> скрипт {System.IO.Path.GetFileName(files[0].Name)}: {(result.Succeeded ? "выполнен" : "ошибка")}");
+        foreach (var text in result.Output) output.AppendLine(text);
+        CmdOutput.Text = output.ToString();
+        _vm.Active.StatusText = result.Succeeded
+            ? "Скрипт выполнен"
+            : $"Скрипт прерван на строке {result.ErrorLine}";
+    }
+
+    /// <summary>Видима ли в данный момент панель командной строки (CMD-01).</summary>
+    private bool IsCommandBarVisible()
+        => CommandBar.IsVisible && CommandBar.Height > 0;
+
     /// <summary>Перестраивает панель кнопок пользователя из конфигурации (CMD-04).</summary>
     private void RebuildButtonBarPanel()
     {
