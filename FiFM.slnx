@@ -4,6 +4,7 @@
     <Project Path="src/FiFM.Core/FiFM.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/FiFM.App.Tests/FiFM.App.Tests.csproj" />
     <Project Path="tests/FiFM.Core.Tests/FiFM.Core.Tests.csproj" />
     <Project Path="tests/FiFM.TestPlugin/FiFM.TestPlugin.csproj" />
   </Folder>
