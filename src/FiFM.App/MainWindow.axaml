@@ -102,6 +102,7 @@
                 <MenuItem Header="Плоский вид… (Ctrl+Shift+B)" Click="OnFlatViewDialogClicked" />
                 <MenuItem Header="Размер каталога…" Click="OnDirectorySizeClicked" />
                 <MenuItem Header="Дисковый анализ…" Click="OnDiskUsageClicked" />
+                <MenuItem Header="Временная шкала…" Click="OnTimelineClicked" />
                 <Separator />
                 <MenuItem Header="Синхронная навигация панелей" Click="OnSyncNavModeClicked">
                     <MenuItem Header="Выключена" Click="OnSyncNavOffClicked" />

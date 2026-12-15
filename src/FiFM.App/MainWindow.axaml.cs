@@ -1126,6 +1126,24 @@ public partial class MainWindow : Window
         _vm.Active.StatusText = $"Синхронная навигация: {label}";
     }
 
+    /// <summary>«Временная шкала…» (PNL-12): помесячная гистограмма дат модификации файлов.</summary>
+    private async void OnTimelineClicked(object? sender, RoutedEventArgs e)
+    {
+        var fs = _vm.Active.FileSystem;
+        var path = _vm.Active.Model.CurrentPath;
+        _vm.Active.StatusText = $"Строю временную шкалу {path}…";
+        var periods = await Task.Run(() => new TimelineService(fs).Build(path, periods: 12));
+        var max = Math.Max(1, periods.Max(p => p.FileCount));
+        var sb = new System.Text.StringBuilder();
+        foreach (var p in periods)
+        {
+            var bar = new string('█', (int)Math.Round(p.FileCount * 30.0 / max));
+            sb.AppendLine($"{p.Label}  {p.FileCount,5}  {bar}");
+        }
+        await UiHelpers.AskText("Временная шкала", sb.ToString() + Environment.NewLine + "(закрыть — OK)");
+        _vm.Active.StatusText = "Готово";
+    }
+
     /// <summary>«Открыть с помощью…» (CMD-07): список внешних инструментов.</summary>
     private async void OnExternalToolsClicked(object? sender, RoutedEventArgs e)
     {
