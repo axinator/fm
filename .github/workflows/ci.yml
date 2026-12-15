@@ -7,8 +7,11 @@ on:
 
 jobs:
   build-and-test:
-    name: Сборка и тесты
-    runs-on: windows-latest
+    name: Сборка и тесты (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
 
@@ -24,6 +27,10 @@ jobs:
         run: dotnet test tests/FiFM.Core.Tests --configuration Release --no-build
 
       - name: UI-тесты (Avalonia.Headless)
+        # Headless-тесты UI запускаются только на Windows: приложение
+        # использует Windows-специфичные сервисы (реестр, трей), на других
+        # ОС они деградируют до no-op, но окно создаётся только в Windows-CI.
+        if: matrix.os == 'windows-latest'
         run: dotnet test tests/FiFM.App.Tests --configuration Release --no-build
 
   perf:
