@@ -1264,6 +1264,17 @@ public partial class MainWindow : Window
             : $"Сохранённой раскладки нет: {panel.CurrentPath}";
     }
 
+    /// <summary>«Сводка миниатюр активной панели…» (PNL-15): сколько элементов станут миниатюрами.</summary>
+    private async void OnMiniatureSummaryClicked(object? sender, RoutedEventArgs e)
+    {
+        var panel = _vm.Active;
+        var images = panel.Model.Entries.Count(en => !en.IsParent && !en.IsDirectory && MiniatureTools.IsImage(en.Name));
+        var total = panel.Model.Entries.Count(en => !en.IsParent);
+        await UiHelpers.AskText("Миниатюры",
+            $"{panel.CurrentPath}\nВсего элементов: {total}\nИзображений (миниатюры): {images}\nКэш миниатюр строится при показе плитки (PNL-04).");
+        _vm.Active.StatusText = "Готово";
+    }
+
     /// <summary>«Открыть с помощью…» (CMD-07): список внешних инструментов.</summary>
     private async void OnExternalToolsClicked(object? sender, RoutedEventArgs e)
     {
