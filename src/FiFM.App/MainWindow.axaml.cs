@@ -149,6 +149,14 @@ public partial class MainWindow : Window
         // Применяем сохранённую тему оформления при старте
         ThemeHelper.Apply(_vm.Config.Theme);
 
+        // Динамический заголовок окна (UI-08) и масштаб Ctrl+колесо (UI-06/UI-07)
+        _vm.Left.Model.Changed += UpdateWindowTitle;
+        _vm.Right.Model.Changed += UpdateWindowTitle;
+        _vm.TabSet.Changed += UpdateWindowTitle;
+        AddHandler(InputElement.PointerWheelChangedEvent, OnPointerWheelZoom);
+        UpdateWindowTitle();
+        ApplyUiScale();
+
         // Перед выходом сохраняем текущее состояние панелей в конфигурацию
         Closing += (_, _) => _vm.CaptureConfig();
 
@@ -187,6 +195,41 @@ public partial class MainWindow : Window
         SyncUiInputs();
         _vm.UpdateAll();
         SyncSelectionFromUi();
+    }
+
+    // ===================== Заголовок и масштаб (UI-06, UI-07, UI-08) =====================
+
+    private double _uiScale = 1.0;
+    private double _baseFontSize;
+
+    /// <summary>Динамический заголовок окна: активная панель и её путь (UI-08).</summary>
+    private void UpdateWindowTitle()
+    {
+        var path = _vm.Active.Model.CurrentPath;
+        Title = $"FiFM — {path}";
+    }
+
+    /// <summary>Ctrl + колесо мыши — масштаб шрифта панелей (UI-06/UI-07).</summary>
+    private void OnPointerWheelZoom(object? sender, Avalonia.Input.PointerWheelEventArgs e)
+    {
+        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (!ctrl) return;
+        var direction = e.Delta.Y > 0 ? 1 : -1;
+        var next = FiFM.Core.UiDensity.Zoom(_uiScale, direction);
+        if (Math.Abs(next - _uiScale) < 1e-9) return;
+        _uiScale = next;
+        ApplyUiScale();
+        e.Handled = true;
+    }
+
+    /// <summary>Применяет текущий масштаб к спискам панелей (UI-06).</summary>
+    private void ApplyUiScale()
+    {
+        if (_baseFontSize <= 0 && LeftList is not null) _baseFontSize = LeftList.FontSize;
+        if (_baseFontSize <= 0) return;
+        var size = _baseFontSize * _uiScale;
+        LeftList.FontSize = size;
+        RightList.FontSize = size;
     }
 
     /// <summary>
