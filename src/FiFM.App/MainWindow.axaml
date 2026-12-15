@@ -101,6 +101,7 @@
                 <MenuItem Header="Панель кнопок…" Click="OnButtonBarDialogClicked" />
                 <MenuItem Header="Плоский вид… (Ctrl+Shift+B)" Click="OnFlatViewDialogClicked" />
                 <MenuItem Header="Размер каталога…" Click="OnDirectorySizeClicked" />
+                <MenuItem Header="Дисковый анализ…" Click="OnDiskUsageClicked" />
                 <Separator />
                 <MenuItem Header="Горячие клавиши… (Ctrl+Shift+K)" Command="{Binding HotkeysCommand}" />
             </MenuItem>

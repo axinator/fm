@@ -1090,6 +1090,26 @@ public partial class MainWindow : Window
         _vm.Active.StatusText = "Готово";
     }
 
+    /// <summary>«Дисковый анализ…» (PNL-06): текстовая карта occupied-места активного каталога.</summary>
+    private async void OnDiskUsageClicked(object? sender, RoutedEventArgs e)
+    {
+        var fs = _vm.Active.FileSystem;
+        var path = _vm.Active.Model.CurrentPath;
+        _vm.Active.StatusText = $"Анализирую {path}…";
+        var root = await Task.Run(() => new DiskUsageAnalyzer(fs).Analyze(path));
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"{root.Path}: {root.SizeText}");
+        foreach (var child in root.Children)
+        {
+            var pct = child.ShareOf(root.Children) * 100;
+            sb.AppendLine($"  {child.Name,-30} {child.SizeText,12}  ({pct,5:F1}%)");
+            foreach (var gc in child.Children)
+                sb.AppendLine($"    {gc.Name,-28} {gc.SizeText,12}");
+        }
+        await UiHelpers.AskText("Дисковый анализ", sb.ToString() + Environment.NewLine + "(закрыть — OK)");
+        _vm.Active.StatusText = "Готово";
+    }
+
     /// <summary>«Открыть с помощью…» (CMD-07): список внешних инструментов.</summary>
     private async void OnExternalToolsClicked(object? sender, RoutedEventArgs e)
     {
