@@ -11,13 +11,13 @@ public readonly struct FsPath : IEquatable<FsPath>, IComparable<FsPath>
     /// <summary>Исходная строка пути (как получен/передан).</summary>
     public string Value { get; }
 
-    /// <summary>Создаёт путь из строки; пустая/NullOr строка — пустой путь.</summary>
+    /// <summary>Создаёт путь из строки; пустая строка или null — пустой путь.</summary>
     public FsPath(string? path)
     {
         Value = path ?? string.Empty;
     }
 
-    /// <summary>true — путь пуст (NullOr пустая строка).</summary>
+    /// <summary>true — путь пуст (пустая строка или null).</summary>
     public bool IsEmpty => string.IsNullOrWhiteSpace(Value);
 
     /// <summary>true — путь относительный (не начинается с «/» и не «C:\»).</summary>

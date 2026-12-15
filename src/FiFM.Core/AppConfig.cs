@@ -220,9 +220,10 @@ public sealed class JsonConfigStore : IConfigStore
             var json = File.ReadAllText(_filePath);
             return JsonSerializer.Deserialize<AppConfig>(json, Options) ?? new AppConfig();
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or ArgumentException)
         {
-            // Повреждённый/недоступный файл — стартуем с значений по умолчанию
+            // Повреждённый/недоступный файл — стартуем с значений по умолчанию;
+            // ArgumentException — невалидный UTF-16 (неспаренные суррогаты) при транскодировании
             return new AppConfig();
         }
     }

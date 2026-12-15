@@ -37,9 +37,10 @@ public sealed class HotlistService
             var loaded = JsonSerializer.Deserialize<List<HotlistEntry>>(json);
             if (loaded is not null) _entries.AddRange(loaded);
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
-            // Повреждённый конфиг — начинаем с пустого списка
+            // Повреждённый конфиг — начинаем с пустого списка;
+            // ArgumentException — невалидный UTF-16 (неспаренные суррогаты) при транскодировании
         }
     }
 

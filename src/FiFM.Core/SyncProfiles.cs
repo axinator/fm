@@ -104,9 +104,10 @@ public sealed class SyncProfileStore
             if (loaded is not null)
                 _profiles.AddRange(loaded.Where(p => !string.IsNullOrWhiteSpace(p.Name)).Select(p => p.Clone()));
         }
-        catch (System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or ArgumentException)
         {
-            // повреждённый JSON — начинаем с пустого списка
+            // повреждённый JSON — начинаем с пустого списка;
+            // ArgumentException — невалидный UTF-16 (неспаренные суррогаты) при транскодировании
         }
     }
 
