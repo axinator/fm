@@ -1020,6 +1020,13 @@ public partial class MainWindow : Window
         RebuildButtonBarPanel();
     }
 
+    /// <summary>«Открыть с помощью…» (CMD-07): список внешних инструментов.</summary>
+    private async void OnExternalToolsClicked(object? sender, RoutedEventArgs e)
+    {
+        var dialog = new ExternalToolsDialog(_vm);
+        await dialog.ShowDialog(this);
+    }
+
     /// <summary>«Файлы → Выполнить скрипт…» (CMD-05): выбор файла скрипта и запуск в активной панели.</summary>
     private async void OnRunScriptClicked(object? sender, RoutedEventArgs e)
     {

@@ -109,6 +109,9 @@ public sealed class AppConfig
     /// <summary>Панель кнопок пользователя (CMD-04): подпись + шаблон команды.</summary>
     public List<ButtonBarEntry> ButtonBar { get; set; } = [];
 
+    /// <summary>Внешние инструменты «Открыть с помощью» (CMD-07).</summary>
+    public List<ExternalToolEntry> ExternalTools { get; set; } = [];
+
     /// <summary>Переопределения горячих клавиш (id команды → жест, UI-03).</summary>
     public Dictionary<string, string> HotkeyOverrides { get; set; } = new(StringComparer.Ordinal);
 
