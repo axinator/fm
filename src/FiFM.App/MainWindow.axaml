@@ -129,6 +129,12 @@
                    AutomationProperties.LiveSetting="Assertive"
                    Text="{Binding StatusText}" />
 
+        <!-- ===== Информационная панель (PNL-02, Ctrl+L) ===== -->
+        <TextBlock Name="InfoPanelText" DockPanel.Dock="Bottom" Margin="2,4,2,0"
+                   IsVisible="False" TextWrapping="NoWrap"
+                   AutomationProperties.Name="Информационная панель"
+                   FontFamily="Consolas" />
+
         <!-- ===== Панель быстрого просмотра (PNL-01, Ctrl+Q) ===== -->
         <StackPanel Name="QuickViewPanel" DockPanel.Dock="Bottom" Margin="0,6,0,0"
                     Orientation="Vertical" IsVisible="False">

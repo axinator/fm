@@ -291,6 +291,9 @@ public sealed class MainViewModel
     /// <summary>Переключение панели быстрого просмотра (PNL-01, Ctrl+Q).</summary>
     public Action? ToggleQuickView { get; set; }
 
+    /// <summary>Переключение информационной панели (PNL-02, Ctrl+L).</summary>
+    public Action? ToggleInfoPanel { get; set; }
+
     /// <summary>Открыть палитру пользовательских команд (F12, CMD-03); устанавливается окном.</summary>
     public Action? OpenCommandPaletteDialog { get; set; }
 
@@ -875,6 +878,9 @@ public sealed class MainViewModel
 
     /// <summary>Показать/скрыть панель быстрого просмотра (PNL-01, Ctrl+Q).</summary>
     public ICommand ToggleQuickViewCommand => new RelayCommand(() => ToggleQuickView?.Invoke());
+
+    /// <summary>Показать/скрыть информационную панель (PNL-02, Ctrl+L).</summary>
+    public ICommand ToggleInfoPanelCommand => new RelayCommand(() => ToggleInfoPanel?.Invoke());
 
     /// <summary>Открыть палитру пользовательских команд (F12, CMD-03).</summary>
     public ICommand OpenCommandPaletteCommand => new RelayCommand(() => OpenCommandPaletteDialog?.Invoke());

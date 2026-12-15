@@ -128,6 +128,7 @@ public partial class MainWindow : Window
         _vm.OpenPluginsDialog = ShowPluginsDialog;
         _vm.ToggleCommandBar = ToggleCommandBar;
         _vm.ToggleQuickView = ToggleQuickView;
+        _vm.ToggleInfoPanel = ToggleInfoPanel;
         _vm.OpenCommandPaletteDialog = ShowCommandPaletteDialog;
         _vm.OpenHotkeysDialog = ShowHotkeysDialog;
 
@@ -594,6 +595,7 @@ public partial class MainWindow : Window
             foreach (var item in sel.OfType<RowModel>())
                 panel.Model.SelectedPaths.Add(item.Entry.FullPath);
         UpdateQuickView();
+        UpdateInfoPanel();
     }
 
     // ============================ Быстрый просмотр (PNL-01, Ctrl+Q) ============================
@@ -614,6 +616,23 @@ public partial class MainWindow : Window
         QuickViewText.Text = selected is null
             ? "(нет выделения)"
             : new QuickPreviewService(model.FileSystem).BuildPreview(selected);
+    }
+
+    // ============================ Информационная панель (PNL-02, Ctrl+L) ============================
+
+    /// <summary>Показать/скрыть информационную панель над quick view.</summary>
+    private void ToggleInfoPanel()
+    {
+        InfoPanelText.IsVisible = !InfoPanelText.IsVisible;
+        if (InfoPanelText.IsVisible) UpdateInfoPanel();
+    }
+
+    /// <summary>Обновить сводку активной панели (элементы, размер, выделение, диск).</summary>
+    private void UpdateInfoPanel()
+    {
+        if (!InfoPanelText.IsVisible) return;
+        var model = _vm.Active.Model;
+        InfoPanelText.Text = InfoPanelService.BuildSummary(model.FileSystem, model.CurrentPath, model.Entries, model.SelectedPaths);
     }
 
     /// <summary>Самый нижний выбранный индекс списка (-1 если пусто).</summary>
