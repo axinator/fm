@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: Сборка и тесты
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Установка .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Сборка
+        run: dotnet build FiFM.slnx --configuration Release
+
+      - name: Тесты ядра
+        run: dotnet test tests/FiFM.Core.Tests --configuration Release --no-build
+
+      - name: UI-тесты (Avalonia.Headless)
+        run: dotnet test tests/FiFM.App.Tests --configuration Release --no-build
+
+  perf:
+    name: Бенчмарки производительности (PERF-06)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Установка .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Прогон бенчмарков
+        shell: pwsh
+        run: ./scripts/run-perf.ps1
+
+      - name: Артефакт сводки
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-summary
+          path: perf-summary.txt

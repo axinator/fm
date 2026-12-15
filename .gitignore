@@ -9,3 +9,4 @@ release/
 .idea/
 TestResults/
 *.trx
+perf-summary.txt
