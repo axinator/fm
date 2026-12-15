@@ -39,6 +39,7 @@
             <MenuItem Header="Создать ссылку…" Command="{Binding CreateLinkCommand}" />
             <MenuItem Header="Разрезать файл…" Command="{Binding SplitFileCommand}" />
             <MenuItem Header="Склеить файлы…" Command="{Binding JoinFileCommand}" />
+            <MenuItem Header="Безопасно удалить (shred)" Command="{Binding ShredFileCommand}" />
             <MenuItem Header="Удалить (F8)" Command="{Binding DeleteCommand}" />
             <Separator />
             <MenuItem Header="Поиск (Alt+F7)" Command="{Binding SearchCommand}" />

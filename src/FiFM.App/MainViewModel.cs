@@ -436,6 +436,46 @@ public sealed class MainViewModel
         UpdateAll();
     });
 
+    /// <summary>Безопасно удалить (shred) выделенное: перезапись случайными
+    /// данными перед удалением (OPS-15). Только локальные ФС.</summary>
+    public ICommand ShredFileCommand => new RelayCommand(async () =>
+    {
+        var items = Active.Model.Entries.Where(e => Active.Model.SelectedPaths.Contains(e.FullPath)).ToList();
+        if (items.Count == 0) return;
+        if (InArchive) { Active.StatusText = "Shred внутри архива недоступен"; return; }
+
+        var choice = await UiHelpers.AskText("Безопасное удаление",
+            "Профиль перезаписи — 1: Fast (один проход), 2: DoD 5220.22-M (три прохода):", "1");
+        if (choice is null) return;
+        var profile = choice.Trim() == "2" ? ShredProfile.Dod5220_3M : ShredProfile.Fast;
+
+        var service = new ShredService(Active.FileSystem, profile);
+        int total = 0;
+        var errors = new List<string>();
+        try
+        {
+            foreach (var entry in items)
+            {
+                var result = entry.IsDirectory
+                    ? service.ShredDirectory(entry.FullPath)
+                    : service.ShredFile(entry.FullPath);
+                if (result.Succeeded) total += result.ProcessedCount;
+                else errors.AddRange(result.Errors);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Shred не удалось: {ex}", "Shred");
+            Active.StatusText = "Безопасное удаление не удалось: " + ex.Message;
+            return;
+        }
+
+        Active.StatusText = errors.Count == 0
+            ? $"Безопасно удалено: {total}"
+            : "Shred завершён с ошибками: " + string.Join("; ", errors.Take(3));
+        UpdateAll();
+    });
+
     /// <summary>Удалить выделенное (F8); подтверждение — по настройке ConfirmDelete;
     /// в корзину — по настройке UseRecycleBin (OPS-04, только локальные ФС).</summary>
     public ICommand DeleteCommand => new RelayCommand(async () =>
