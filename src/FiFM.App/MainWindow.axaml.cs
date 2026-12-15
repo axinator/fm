@@ -114,6 +114,7 @@ public partial class MainWindow : Window
         _vm.OpenPropertiesDialog = ShowActiveProperties;
         _vm.OpenSettingsDialog = ShowSettings;
         _vm.OpenTreeDialog = ShowTreeDialog;
+        _vm.OpenFlatViewDialog = ShowFlatViewDialog;
         _vm.OpenHotlistDialog = ShowHotlistDialog;
         _vm.OpenSyncDialog = ShowSyncDialog;
         _vm.OpenDiffDialog = ShowDiffDialog;
@@ -1061,6 +1062,15 @@ public partial class MainWindow : Window
         RebuildButtonBarPanel();
     }
 
+    /// <summary>Плоский вид (PNL-03): обработчик пункта меню «Вид».</summary>
+    private async void OnFlatViewDialogClicked(object? sender, RoutedEventArgs e)
+    {
+        var dialog = new FlatViewDialog(_vm.Active.FileSystem, _vm.Active.Model.CurrentPath);
+        await dialog.ShowDialog(this);
+        if (dialog.SelectedPath is { } path)
+            _vm.NavigateToPath(path);
+    }
+
     /// <summary>«Открыть с помощью…» (CMD-07): список внешних инструментов.</summary>
     private async void OnExternalToolsClicked(object? sender, RoutedEventArgs e)
     {
@@ -1419,6 +1429,15 @@ public partial class MainWindow : Window
     private async void ShowTreeDialog()
     {
         var dialog = new TreeDialog(_fs, _vm.Active.Model.CurrentPath);
+        await dialog.ShowDialog(this);
+        if (dialog.SelectedPath is { } path)
+            _vm.NavigateToPath(path);
+    }
+
+    /// <summary>Диалог плоского вида активного каталога (PNL-03, Ctrl+Shift+B).</summary>
+    private async void ShowFlatViewDialog()
+    {
+        var dialog = new FlatViewDialog(_vm.Active.FileSystem, _vm.Active.Model.CurrentPath);
         await dialog.ShowDialog(this);
         if (dialog.SelectedPath is { } path)
             _vm.NavigateToPath(path);

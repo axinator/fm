@@ -249,6 +249,9 @@ public sealed class MainViewModel
     /// <summary>Открыть диалог дерева каталогов (Ctrl+B).</summary>
     public Action? OpenTreeDialog { get; set; }
 
+    /// <summary>Открыть диалог плоского вида (PNL-03, Ctrl+Shift+B).</summary>
+    public Action? OpenFlatViewDialog { get; set; }
+
     /// <summary>Открыть диалог горячего списка (Ctrl+T).</summary>
     public Action? OpenHotlistDialog { get; set; }
 
@@ -842,6 +845,9 @@ public sealed class MainViewModel
 
     /// <summary>Дерево каталогов (Ctrl+B).</summary>
     public ICommand TreeCommand => new RelayCommand(() => OpenTreeDialog?.Invoke());
+
+    /// <summary>Плоский вид каталога (PNL-03, Ctrl+Shift+B).</summary>
+    public ICommand FlatViewCommand => new RelayCommand(() => OpenFlatViewDialog?.Invoke());
 
     /// <summary>Горячий список (Ctrl+T).</summary>
     public ICommand HotlistCommand => new RelayCommand(() => OpenHotlistDialog?.Invoke());

@@ -99,6 +99,7 @@
                 <Separator />
                 <MenuItem Header="Палитра команд… (F12)" Command="{Binding OpenCommandPaletteCommand}" />
                 <MenuItem Header="Панель кнопок…" Click="OnButtonBarDialogClicked" />
+                <MenuItem Header="Плоский вид… (Ctrl+Shift+B)" Click="OnFlatViewDialogClicked" />
                 <Separator />
                 <MenuItem Header="Горячие клавиши… (Ctrl+Shift+K)" Command="{Binding HotkeysCommand}" />
             </MenuItem>

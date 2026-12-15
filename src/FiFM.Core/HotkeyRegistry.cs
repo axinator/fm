@@ -25,6 +25,7 @@ public sealed class HotkeyRegistry
         new("ToggleCommandBarCommand", "Панель команд", "F11"),
         new("ToggleQuickViewCommand", "Быстрый просмотр", "Ctrl+Q"),
         new("ToggleInfoPanelCommand", "Информационная панель", "Ctrl+L"),
+        new("FlatViewCommand", "Плоский вид", "Ctrl+Shift+B"),
         new("OpenCommandPaletteCommand", "Палитра команд", "F12"),
         new("NewFileCommand", "Новый файл", "Ctrl+N"),
         new("SelectAllCommand", "Выделить всё", "Ctrl+A"),
