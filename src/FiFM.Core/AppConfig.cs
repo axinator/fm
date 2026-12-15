@@ -27,6 +27,9 @@ public sealed class PanelConfig
 
     /// <summary>Направление сортировки (true — по убыванию).</summary>
     public bool SortDescending { get; set; }
+
+    /// <summary>Режим отображения панели (PNL-04).</summary>
+    public PanelViewModes.ViewMode ViewMode { get; set; } = PanelViewModes.ViewMode.Details;
 }
 
 /// <summary>Сохранённые параметры подключения к удалённой ФС (без пароля).</summary>
@@ -151,12 +154,14 @@ public sealed class AppConfig
             Path = Left.Path,
             SortColumn = Left.SortColumn,
             SortDescending = Left.SortDescending,
+            ViewMode = Left.ViewMode,
         },
         Right = new PanelConfig
         {
             Path = Right.Path,
             SortColumn = Right.SortColumn,
             SortDescending = Right.SortDescending,
+            ViewMode = Right.ViewMode,
         },
         HighlightRules = HighlightRules.Select(r => r.Clone()).ToList(),
         Columns = Columns.Select(c => c.Clone()).ToList(),

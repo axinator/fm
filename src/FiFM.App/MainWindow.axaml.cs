@@ -1174,6 +1174,30 @@ public partial class MainWindow : Window
         _vm.Active.StatusText = "Готово";
     }
 
+    // ============ Режимы отображения панели (PNL-04) ============
+
+    private void OnViewModeMenuClicked(object? sender, RoutedEventArgs e) { /* подменю-заголовок */ }
+
+    private void OnViewModeDetailsClicked(object? sender, RoutedEventArgs e) => SetViewMode(PanelViewModes.ViewMode.Details, "Подробно");
+
+    private void OnViewModeCompactClicked(object? sender, RoutedEventArgs e) => SetViewMode(PanelViewModes.ViewMode.Compact, "Компактно");
+
+    private void OnViewModeTilesClicked(object? sender, RoutedEventArgs e) => SetViewMode(PanelViewModes.ViewMode.Tiles, "Плитки");
+
+    /// <summary>Применяет режим отображения к активной панели (PNL-04).</summary>
+    private void SetViewMode(PanelViewModes.ViewMode mode, string label)
+    {
+        var left = ReferenceEquals(_vm.Active, _vm.Left);
+        if (left) _vm.Config.Left.ViewMode = mode;
+        else _vm.Config.Right.ViewMode = mode;
+
+        // Размер шрифта списка — по режиму (базой служит изначальный размер до масштабирования).
+        var list = left ? LeftList : RightList;
+        if (list is not null && _baseFontSize > 0)
+            list.FontSize = PanelViewModes.FontSize(mode) * _uiScale;
+        _vm.Active.StatusText = $"Режим отображения: {label}";
+    }
+
     /// <summary>«Открыть с помощью…» (CMD-07): список внешних инструментов.</summary>
     private async void OnExternalToolsClicked(object? sender, RoutedEventArgs e)
     {

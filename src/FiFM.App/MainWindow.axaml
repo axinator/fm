@@ -103,6 +103,12 @@
                 <MenuItem Header="Плоский вид… (Ctrl+Shift+B)" Click="OnFlatViewDialogClicked" />
                 <MenuItem Header="Размер каталога…" Click="OnDirectorySizeClicked" />
                 <MenuItem Header="Дисковый анализ…" Click="OnDiskUsageClicked" />
+                <Separator />
+                <MenuItem Header="Режим отображения активной панели (PNL-04)" Click="OnViewModeMenuClicked">
+                    <MenuItem Header="Подробно" Click="OnViewModeDetailsClicked" />
+                    <MenuItem Header="Компактно" Click="OnViewModeCompactClicked" />
+                    <MenuItem Header="Плитки" Click="OnViewModeTilesClicked" />
+                </MenuItem>
                 <MenuItem Header="Временная шкала…" Click="OnTimelineClicked" />
                 <Separator />
                 <MenuItem Header="Синхронная навигация панелей" Click="OnSyncNavModeClicked">
