@@ -34,6 +34,10 @@ internal static class Program
         }
 
         App.CliGate = gate;
+
+        // Отчёты о сбоях (OS-06): необработанные исключения сохраняются в каталог crash-reports
+        CrashReporter.Install(AppContext.BaseDirectory, GetVersion());
+
         try
         {
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
