@@ -21,6 +21,9 @@
             <MenuItem Header="Редактировать (F4)" Command="{Binding EditCommand}" />
             <Separator />
             <MenuItem Header="Копировать в буфер (Ctrl+C)" Command="{Binding CopyToClipboardCommand}" />
+            <MenuItem Header="Копировать пути (текст)" Command="{Binding CopyPathsToClipboardCommand}" />
+            <MenuItem Header="Копировать имена (текст)" Command="{Binding CopyNamesToClipboardCommand}" />
+            <MenuItem Header="Копировать пути в кавычках" Command="{Binding CopyQuotedPathsCommand}" />
             <MenuItem Header="Вырезать в буфер (Ctrl+X)" Command="{Binding CutToClipboardCommand}" />
             <MenuItem Header="Вставить (Ctrl+V)" Command="{Binding PasteCommand}" />
             <Separator />

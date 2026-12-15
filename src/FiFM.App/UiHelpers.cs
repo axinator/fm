@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using FiFM.Core;
@@ -97,7 +99,17 @@ public static class UiHelpers
     }
 
     /// <summary>
-    /// Сводка по выделению элементов (META-04): количество файлов и
+    /// <summary>Копирует текст в системный буфер обмена (OPS-11).</summary>
+    public static async Task SetClipboardText(string text)
+    {
+        var owner = Owner();
+        if (owner is null) return;
+        var topLevel = Avalonia.Controls.TopLevel.GetTopLevel(owner);
+        if (topLevel?.Clipboard is { } clipboard)
+            await clipboard.SetTextAsync(text);
+    }
+
+    /// <summary>Сводка по выделению элементов (META-04): количество файлов и
     /// каталогов, суммарный размер, скрытые, самый большой файл,
     /// разбивка по расширениям (топ-10 по убыванию размера).
     /// </summary>

@@ -781,6 +781,33 @@ public sealed class MainViewModel
         UpdateAll();
     });
 
+    /// <summary>Копировать пути выделенного в системный буфер обмена (OPS-11).</summary>
+    public ICommand CopyPathsToClipboardCommand => new RelayCommand(async () =>
+    {
+        var paths = GetSelectedItems().Select(e => e.FullPath).ToList();
+        if (paths.Count == 0) return;
+        await UiHelpers.SetClipboardText(ClipboardTextFormatter.Format(paths, ClipboardTextFormat.FullPaths));
+        Active.StatusText = $"Пути скопированы в буфер обмена: {paths.Count}";
+    });
+
+    /// <summary>Копировать имена выделенного в системный буфер обмена (OPS-11).</summary>
+    public ICommand CopyNamesToClipboardCommand => new RelayCommand(async () =>
+    {
+        var names = GetSelectedItems().Select(e => e.Name).ToList();
+        if (names.Count == 0) return;
+        await UiHelpers.SetClipboardText(ClipboardTextFormatter.Format(names, ClipboardTextFormat.Names));
+        Active.StatusText = $"Имена скопированы в буфер обмена: {names.Count}";
+    });
+
+    /// <summary>Копировать пути в кавычках для командной оболочки (OPS-11).</summary>
+    public ICommand CopyQuotedPathsCommand => new RelayCommand(async () =>
+    {
+        var paths = GetSelectedItems().Select(e => e.FullPath).ToList();
+        if (paths.Count == 0) return;
+        await UiHelpers.SetClipboardText(ClipboardTextFormatter.Format(paths, ClipboardTextFormat.QuotedPaths));
+        Active.StatusText = $"Цитированные пути скопированы: {paths.Count}";
+    });
+
     /// <summary>Предыдущий диск (Ctrl+PgUp).</summary>
     public ICommand PrevDriveCommand => new RelayCommand(() => SwitchDrive(-1));
 
