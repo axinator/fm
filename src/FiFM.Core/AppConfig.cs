@@ -115,6 +115,15 @@ public sealed class AppConfig
     /// <summary>Сохранённые профили синхронизации (SYNC-03): JSON-список SyncProfile.</summary>
     public string SyncProfilesJson { get; set; } = string.Empty;
 
+    /// <summary>Пользовательские скины (UI-01): JSON-список Skin.</summary>
+    public string SkinsJson { get; set; } = string.Empty;
+
+    /// <summary>Имя активного скина (UI-01); пустое — базовая тема без скина.</summary>
+    public string ActiveSkin { get; set; } = string.Empty;
+
+    /// <summary>Язык интерфейса (UI-04): русский по умолчанию.</summary>
+    public UiLanguage Language { get; set; } = UiLanguage.Ru;
+
     /// <summary>Глубокая копия конфигурации (для редактирования в диалоге).</summary>
     public AppConfig Clone() => new()
     {
@@ -143,6 +152,9 @@ public sealed class AppConfig
         HotkeyOverrides = new Dictionary<string, string>(HotkeyOverrides, StringComparer.Ordinal),
         SearchProfilesJson = SearchProfilesJson,
         SyncProfilesJson = SyncProfilesJson,
+        SkinsJson = SkinsJson,
+        ActiveSkin = ActiveSkin,
+        Language = Language,
     };
 }
 
