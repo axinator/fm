@@ -50,6 +50,7 @@ public sealed class ConnectDialog : Window
         _protocol.Items.Add(new ComboBoxItem { Content = "SFTP (SSH)" });
         _protocol.Items.Add(new ComboBoxItem { Content = "WebDAV" });
         _protocol.Items.Add(new ComboBoxItem { Content = "WebDAVS (HTTPS)" });
+        _protocol.Items.Add(new ComboBoxItem { Content = "SMB (Windows)" });
         _protocol.SelectedIndex = 0;
 
         // Сохранённое подключение — заполняем форму последним соединением
@@ -64,6 +65,7 @@ public sealed class ConnectDialog : Window
                 FsProtocol.Sftp => 2,
                 FsProtocol.WebDav => 3,
                 FsProtocol.WebDavs => 4,
+                FsProtocol.Smb => 5,
                 _ => 0,
             };
 
@@ -140,6 +142,7 @@ public sealed class ConnectDialog : Window
             2 => FsProtocol.Sftp,
             3 => FsProtocol.WebDav,
             4 => FsProtocol.WebDavs,
+            5 => FsProtocol.Smb,
             _ => FsProtocol.Ftp,
         };
 

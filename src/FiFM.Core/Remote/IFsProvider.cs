@@ -52,6 +52,7 @@ public sealed class FsProviderFactory
         yield return new SftpFsProvider();
         yield return new WebDavFsProvider();
         yield return new S3FsProvider();
+        yield return new SmbFsProvider();
     }
 
     /// <summary>Провайдер, способный обслужить протокол; null — если нет.</summary>
@@ -60,7 +61,7 @@ public sealed class FsProviderFactory
 
     /// <summary>Список поддерживаемых протоколов.</summary>
     public IReadOnlyList<FsProtocol> SupportedProtocols =>
-        [FsProtocol.Local, FsProtocol.Ftp, FsProtocol.Ftps, FsProtocol.Sftp, FsProtocol.WebDav, FsProtocol.WebDavs, FsProtocol.S3];
+        [FsProtocol.Local, FsProtocol.Ftp, FsProtocol.Ftps, FsProtocol.Sftp, FsProtocol.WebDav, FsProtocol.WebDavs, FsProtocol.S3, FsProtocol.Smb];
 
     /// <summary>Создаёт файловую систему по параметрам подключения.</summary>
     /// <exception cref="NotSupportedException">Протокол не поддерживается ни одним провайдером.</exception>

@@ -41,6 +41,19 @@ public sealed class WebDavFsProvider : IFsProvider
     public IFileSystem Connect(FsConnection connection) => new WebDavFileSystem(connection);
 }
 
+/// <summary>Провайдер SMB/CIFS (UNC-пути на Windows).</summary>
+public sealed class SmbFsProvider : IFsProvider
+{
+    /// <inheritdoc/>
+    public string Name => "SMB";
+
+    /// <inheritdoc/>
+    public bool CanHandle(FsProtocol protocol) => protocol == FsProtocol.Smb;
+
+    /// <inheritdoc/>
+    public IFileSystem Connect(FsConnection connection) => new SmbFileSystem(connection);
+}
+
 /// <summary>Провайдер Amazon S3 и совместимых объектных хранилищ (SigV4 поверх HttpClient).</summary>
 public sealed class S3FsProvider : IFsProvider
 {

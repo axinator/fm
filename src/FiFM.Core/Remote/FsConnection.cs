@@ -23,6 +23,9 @@ public enum FsProtocol
 
     /// <summary>Amazon S3 (и совместимые: MinIO, Wasabi и т.п.) поверх HTTPS.</summary>
     S3,
+
+    /// <summary>SMB/CIFS (Windows UNC-пути; на Windows через локальную ФС).</summary>
+    Smb,
 }
 
 /// <summary>
@@ -75,6 +78,7 @@ public sealed record FsConnection
         FsProtocol.WebDav => 80,
         FsProtocol.WebDavs => 443,
         FsProtocol.S3 => 443,
+        FsProtocol.Smb => 445,
         _ => 0,
     };
 }
