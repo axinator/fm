@@ -15,6 +15,13 @@ public sealed class ZipArchiveProvider : IArchiveProvider
     /// </summary>
     public ArchiveLimits Limits { get; set; } = ArchiveLimits.Max;
 
+    /// <summary>
+    /// ARC-08: кодировка имён записей без флага UTF-8 (legacy-ZIP из DOS/Windows).
+    /// По умолчанию UTF-8 — .NET сам определяет флаг; свойство позволяет явно
+    /// задать CP866/CP1251 для архивов, созданных старыми утилитами.
+    /// </summary>
+    public System.Text.Encoding? EntryNameEncoding { get; set; }
+
     /// <inheritdoc/>
     public string Format => ArchivePath.ZipScheme;
 
@@ -108,8 +115,8 @@ public sealed class ZipArchiveProvider : IArchiveProvider
     }
 
     /// <summary>Открывает ZIP-архив для чтения.</summary>
-    private static ZipArchive OpenZip(string archiveFile) =>
-        new(System.IO.File.OpenRead(archiveFile), ZipArchiveMode.Read, leaveOpen: false);
+    private ZipArchive OpenZip(string archiveFile) =>
+        new(System.IO.File.OpenRead(archiveFile), ZipArchiveMode.Read, leaveOpen: false, EntryNameEncoding);
 
     /// <summary>
     /// VFS-06: поток записи ZIP, который при dispose освобождает и открытый
