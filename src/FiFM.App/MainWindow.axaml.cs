@@ -1694,6 +1694,50 @@ public partial class MainWindow : Window
         await dialog.ShowDialog(this);
     }
 
+    /// <summary>VIEW-08: последний просмотренный файл (для навигации по списку панели).</summary>
+    private string? _lastViewedPath;
+
+    /// <summary>VIEW-08: следующий файл списка активной панели в просмотрщике.</summary>
+    private void OnViewerNextClicked(object? sender, RoutedEventArgs e) => OpenViewerRelative(isNext: true);
+
+    /// <summary>VIEW-08: предыдущий файл списка активной панели в просмотрщике.</summary>
+    private void OnViewerPrevClicked(object? sender, RoutedEventArgs e) => OpenViewerRelative(isNext: false);
+
+    /// <summary>
+    /// Открывает просмотрщик на следующем/предыдущем файле списка активной
+    /// панели (VIEW-08): список — элементы текущей папки без «..».
+    /// </summary>
+    private void OpenViewerRelative(bool isNext)
+    {
+        var panel = _vm.Active;
+        var paths = panel.Model.Entries
+            .Where(en => !en.IsParent)
+            .Select(en => en.FullPath)
+            .ToList();
+        if (paths.Count == 0)
+        {
+            panel.StatusText = "Список пуст — нечего просмотривать (VIEW-08)";
+            return;
+        }
+
+        var current = _lastViewedPath is not null && paths.Contains(_lastViewedPath)
+            ? _lastViewedPath
+            : (panel.Model.SelectedPaths.Count > 0
+                ? panel.Model.SelectedPaths.First()
+                : paths[0]);
+        var index = isNext
+            ? ViewerNavigator.Next(paths, current)
+            : ViewerNavigator.Previous(paths, current);
+        if (index < 0)
+        {
+            panel.StatusText = "Файл не найден в списке (VIEW-08)";
+            return;
+        }
+
+        _lastViewedPath = paths[index];
+        ShowViewerDialog(_lastViewedPath);
+    }
+
     /// <summary>Редактор файла (F4): правка текста с сохранением по Ctrl+S.</summary>
     private async void ShowEditorDialog(string path)
     {
