@@ -98,15 +98,16 @@ public sealed class DirectoryDiffTree
         var leftNode = BuildNode(leftAgg, leftName, string.Empty);
         var rightNode = BuildNode(rightAgg, rightName, string.Empty);
 
-        // Итоговые счётчики — из агрегаторов (корневые узлы их дублируют).
+        // Итоговые счётчики — из корневых узлов: они уже агрегированы снизу вверх
+        // (включая вложенные каталоги), в отличие от корневых агрегаторов.
         return new DirectoryDiffResult
         {
             Left = leftNode,
             Right = rightNode,
-            OnlyLeft = leftAgg.OnlyLeft,
-            OnlyRight = rightAgg.OnlyRight,
-            Differs = leftAgg.Differs,
-            Identical = leftAgg.Identical,
+            OnlyLeft = leftNode.OnlyLeft,
+            OnlyRight = rightNode.OnlyRight,
+            Differs = leftNode.Differs,
+            Identical = leftNode.Identical,
             NodesWithDifferences = CountNodesWithDifferences(leftNode) + CountNodesWithDifferences(rightNode),
         };
     }
@@ -126,6 +127,8 @@ public sealed class DirectoryDiffTree
         public int OnlyRight;
         public int Differs;
         public int Identical;
+        /// <summary>Агрегатор соответствует каталогу (создан при спуске по сегменту пути).</summary>
+        public bool IsDirectory;
         public readonly Dictionary<string, Aggregator> Children = new(StringComparer.Ordinal);
     }
 
@@ -146,9 +149,9 @@ public sealed class DirectoryDiffTree
             if (!isLeaf)
             {
                 if (!leftCurrent.Children.TryGetValue(segments[i], out var nextLeft))
-                    leftCurrent.Children[segments[i]] = nextLeft = new Aggregator();
+                    leftCurrent.Children[segments[i]] = nextLeft = new Aggregator { IsDirectory = true };
                 if (!rightCurrent.Children.TryGetValue(segments[i], out var nextRight))
-                    rightCurrent.Children[segments[i]] = nextRight = new Aggregator();
+                    rightCurrent.Children[segments[i]] = nextRight = new Aggregator { IsDirectory = true };
                 leftCurrent = nextLeft;
                 rightCurrent = nextRight;
             }
@@ -205,7 +208,7 @@ public sealed class DirectoryDiffTree
         {
             Name = name,
             RelativePath = relativePath,
-            IsDirectory = agg.Children.Count > 0 || relativePath.Length == 0,
+            IsDirectory = agg.IsDirectory || relativePath.Length == 0,
             OnlyLeft = onlyLeft,
             OnlyRight = onlyRight,
             Differs = differs,

@@ -93,9 +93,12 @@ public class DirectoryDiffTreeTests
         var docs = result.Left.Children.Single(n => n.Name == "docs");
         // Файлы-листья не создают узлов: счётчики живут в родительском каталоге
         Assert.Equal(1, docs.OnlyLeft);  // a.txt
-        Assert.Equal(1, docs.OnlyRight); // b.txt
         Assert.Equal(1, docs.Differs);   // агрегировано с sub/c.txt
         Assert.Single(docs.Children);    // только каталог sub
+
+        // OnlyRight считается только на правой стороне: b.txt виден в правом дереве
+        var docsRight = result.Right.Children.Single(n => n.Name == "docs");
+        Assert.Equal(1, docsRight.OnlyRight); // b.txt
 
         var sub = docs.Children.Single(n => n.Name == "sub");
         Assert.True(sub.IsDirectory);

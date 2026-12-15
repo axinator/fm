@@ -48,7 +48,17 @@ public sealed record SyncDiffItem
 public readonly record struct SyncCompareOptions(
     bool CompareContent = false,
     int TimeToleranceSeconds = 2,
-    string? FilterMask = null);
+    string? FilterMask = null)
+{
+    /// <summary>
+    /// Явный конструктор без параметров: значения по умолчанию позиционного
+    /// конструктора не подставляются при вызове <c>new SyncCompareOptions()</c>,
+    /// поэтому задаём их здесь (CompareContent=false, допуск 2 секунды, без фильтра).
+    /// </summary>
+    public SyncCompareOptions() : this(false, 2, null)
+    {
+    }
+}
 
 /// <summary>
 /// Сравнение двух каталогов (аналог TC Sync dirs): по имена, размерам,
