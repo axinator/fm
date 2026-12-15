@@ -42,6 +42,7 @@
             <MenuItem Header="Права файла…" Command="{Binding PermissionsCommand}" />
             <MenuItem Header="Дата и время… (Ctrl+Shift+E)" Command="{Binding DatesCommand}" />
             <MenuItem Header="Атрибуты… (Ctrl+Shift+T)" Command="{Binding AttributesCommand}" />
+            <MenuItem Header="Показать в проводнике (Ctrl+Shift+O)" Command="{Binding ShowInExplorerCommand}" />
             <MenuItem Header="Контрольные суммы…" Command="{Binding ChecksumCommand}" />
         </ContextMenu>
     </Window.ContextMenu>
@@ -71,6 +72,7 @@
                 <MenuItem Header="Права файла…" Command="{Binding PermissionsCommand}" />
                 <MenuItem Header="Дата и время… (Ctrl+Shift+E)" Command="{Binding DatesCommand}" />
             <MenuItem Header="Атрибуты… (Ctrl+Shift+T)" Command="{Binding AttributesCommand}" />
+                <MenuItem Header="Показать в проводнике (Ctrl+Shift+O)" Command="{Binding ShowInExplorerCommand}" />
             </MenuItem>
             <MenuItem Header="Вид">
                 <MenuItem Header="Дерево каталогов… (Ctrl+B)" Command="{Binding TreeCommand}" />

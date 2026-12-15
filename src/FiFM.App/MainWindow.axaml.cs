@@ -123,6 +123,7 @@ public partial class MainWindow : Window
         _vm.OpenPermissionsDialog = ShowPermissionsDialog;
         _vm.OpenDatesDialog = ShowDatesDialog;
         _vm.OpenAttributesDialog = ShowAttributesDialog;
+        _vm.OpenShowInExplorer = ShowInExplorer;
         _vm.OpenChecksumDialog = ShowChecksumDialog;
         _vm.OpenPluginsDialog = ShowPluginsDialog;
         _vm.ToggleCommandBar = ToggleCommandBar;
@@ -1306,6 +1307,35 @@ public partial class MainWindow : Window
         }
         var dialog = new DatesDialog(selected, _vm.Active.FileSystem);
         dialog.Show(this);
+    }
+
+    /// <summary>
+    /// «Показать в проводнике» (OS-04, Ctrl+Shift+O): единственный
+    /// выделенный элемент открывается файловым менеджером ОС.
+    /// </summary>
+    private void ShowInExplorer()
+    {
+        var selected = _vm.Active.Model.Entries
+            .Where(x => _vm.Active.Model.SelectedPaths.Contains(x.FullPath))
+            .ToList();
+        if (selected.Count != 1)
+        {
+            _vm.Active.StatusText = "Выделите ровно один элемент для показа в проводнике";
+            return;
+        }
+
+        // Локальный путь: только RealFileSystem (удалённые ФС не поддерживаются)
+        var path = _vm.Active.FileSystem is RealFileSystem ? selected[0].FullPath : null;
+        if (path is null)
+        {
+            _vm.Active.StatusText = "Показать в проводнике можно только локальные элементы";
+            return;
+        }
+
+        var result = new ShowInExplorerService(new SystemProcessStarter()).Show(path);
+        _vm.Active.StatusText = result.Succeeded
+            ? $"Показано в проводнике: {path}"
+            : $"Не удалось показать в проводнике: {string.Join("; ", result.Errors)}";
     }
 
     /// <summary>

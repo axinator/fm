@@ -264,6 +264,9 @@ public sealed class MainViewModel
     /// <summary>Открыть диалог атрибутов (META-02).</summary>
     public Action? OpenAttributesDialog { get; set; }
 
+    /// <summary>Показать выделенный элемент в файловом менеджере ОС (OS-04).</summary>
+    public Action? OpenShowInExplorer { get; set; }
+
     /// <summary>Переключить командную строку под панелями (F11, CMD-01); устанавливается окном.</summary>
     public Action? ToggleCommandBar { get; set; }
 
@@ -562,6 +565,9 @@ public sealed class MainViewModel
 
     /// <summary>Атрибуты выделенных элементов (META-02, Ctrl+Shift+T).</summary>
     public ICommand AttributesCommand => new RelayCommand(() => OpenAttributesDialog?.Invoke());
+
+    /// <summary>Показать выделенный элемент в файловом менеджере ОС (OS-04, Ctrl+Shift+O).</summary>
+    public ICommand ShowInExplorerCommand => new RelayCommand(() => OpenShowInExplorer?.Invoke());
 
     /// <summary>Показать/скрыть командную строку под панелями (F11, CMD-01).</summary>
     public ICommand ToggleCommandBarCommand => new RelayCommand(() => ToggleCommandBar?.Invoke());
