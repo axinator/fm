@@ -109,6 +109,48 @@ public class SyncTests : TempDirFixture
             Assert.Single(comparator.Compare(left, right, new SyncCompareOptions(CompareContent: true))).State);
     }
 
+    /// <summary>SYNC-02: при сравнении по содержимому идентичное содержимое с другим временем = Identical.</summary>
+    [Fact]
+    public void Compare_ContentMode_IgnoresTimeDifferenceForSameContent()
+    {
+        var left = MakeDir("left");
+        var right = MakeDir("right");
+        var leftFile = MakeFile(Path.Combine("left", "a.txt"), "AAAA");
+        var rightFile = MakeFile(Path.Combine("right", "a.txt"), "AAAA");
+        File.SetLastWriteTime(rightFile, File.GetLastWriteTime(leftFile).AddHours(5));
+
+        var comparator = new DirectoryComparator(Fs);
+
+        // без сравнения содержимого — время вне допуска → отличаются
+        Assert.Equal(SyncItemState.Differs,
+            Assert.Single(comparator.Compare(left, right)).State);
+
+        // с сравнением содержимого — время игнорируется, содержимое идентично
+        Assert.Equal(SyncItemState.Identical,
+            Assert.Single(comparator.Compare(left, right, new SyncCompareOptions(CompareContent: true))).State);
+    }
+
+    /// <summary>SYNC-02: потоковое сравнение файлов больше чанка 64 КБ (одинаковая длина, расхождение в конце).</summary>
+    [Fact]
+    public void Compare_ContentMode_LargeFiles_StreamedComparison()
+    {
+        var left = MakeDir("left");
+        var right = MakeDir("right");
+        // Одинаковая длина, но последний символ differs — сравниваются только потоково
+        var content = new string('x', 200 * 1024);
+        var other = new string('x', 200 * 1024 - 1) + 'y';
+        File.WriteAllText(Path.Combine(left, "big.txt"), content);
+        File.WriteAllText(Path.Combine(right, "big.txt"), other);
+        var leftFile = MakeFile(Path.Combine("left", "big.txt"), content);
+        var rightFile = MakeFile(Path.Combine("right", "big.txt"), other);
+        File.SetLastWriteTime(rightFile, File.GetLastWriteTime(leftFile));
+
+        var comparator = new DirectoryComparator(Fs);
+
+        Assert.Equal(SyncItemState.Differs,
+            Assert.Single(comparator.Compare(left, right, new SyncCompareOptions(CompareContent: true))).State);
+    }
+
     [Fact]
     public void Compare_RecursesIntoSubdirectories()
     {

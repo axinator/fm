@@ -190,21 +190,26 @@ public sealed class DirectoryComparator
     private SyncItemState FileState(FileEntry left, FileEntry right, SyncCompareOptions opts)
     {
         if (left.Size != right.Size) return SyncItemState.Differs;
+        // SYNC-02: при сравнении по содержимому время не учитывается —
+        // содержимое решает (идентичный текст с другим временем = Identical).
+        if (opts.CompareContent)
+            return ContentsEqual(left.FullPath, right.FullPath)
+                ? SyncItemState.Identical
+                : SyncItemState.Differs;
         if (Math.Abs((left.Modified - right.Modified).TotalSeconds) > opts.TimeToleranceSeconds)
-            return SyncItemState.Differs;
-        if (opts.CompareContent && !ContentsEqual(left.FullPath, right.FullPath))
             return SyncItemState.Differs;
         return SyncItemState.Identical;
     }
 
-    /// <summary>Сравнение содержимого файлов побайтово (каждая сторона — своей ФС).</summary>
+    /// <summary>
+    /// Сравнение содержимого файлов потоково (SYNC-02: чанками 64 КБ, без
+    /// загрузки файла целиком; каждая сторона — своей ФС).
+    /// </summary>
     private bool ContentsEqual(string leftPath, string rightPath)
     {
         try
         {
-            var a = _leftFs.ReadAllBytes(leftPath);
-            var b = _rightFs.ReadAllBytes(rightPath);
-            return a.AsSpan().SequenceEqual(b);
+            return FileDiff.DiffFilesBinary(_leftFs, leftPath, _rightFs, rightPath).Identical;
         }
         catch (Exception)
         {
