@@ -1120,6 +1120,32 @@ public partial class MainWindow : Window
 
     private void OnSyncNavRelativeClicked(object? sender, RoutedEventArgs e) => SetSyncNavMode(SyncNavigation.SyncNavMode.Relative, "Относительная");
 
+    // --- Язык интерфейса (UI-04) ---
+
+    /// <summary>Сервис локализации интерфейса (UI-04).</summary>
+    public static LocalizationService L10n { get; } = LocalizationService.CreateDefault();
+
+    private void OnLanguageRuClicked(object? sender, RoutedEventArgs e) => SetUiLanguage(UiLanguage.Ru);
+
+    private void OnLanguageEnClicked(object? sender, RoutedEventArgs e) => SetUiLanguage(UiLanguage.En);
+
+    /// <summary>Переключает язык интерфейса и сохраняет настройку.</summary>
+    private void SetUiLanguage(UiLanguage language)
+    {
+        L10n.SetLanguage(language);
+        _vm.Config.Language = language;
+        try { _vm.ConfigStore?.Save(_vm.Config); } catch (Exception) { /* не критично */ }
+        LanguageMenu.Header = L10n.T("Menu.View") + " — " + (language == UiLanguage.Ru ? "Русский" : "English");
+        ApplyLocalizedStatus();
+    }
+
+    /// <summary>Обновляет статусные строки панелей с учётом языка (UI-04).</summary>
+    private void ApplyLocalizedStatus()
+    {
+        _vm.Left.StatusText = L10n.T("Status.Ready");
+        _vm.Right.StatusText = L10n.T("Status.Ready");
+    }
+
     private void SetSyncNavMode(SyncNavigation.SyncNavMode mode, string label)
     {
         _vm.Config.SyncNavMode = mode;

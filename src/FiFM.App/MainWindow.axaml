@@ -118,6 +118,11 @@
                 <MenuItem Header="Предыдущий файл в просмотрщике (VIEW-08)" Click="OnViewerPrevClicked" />
                 <MenuItem Header="Временная шкала…" Click="OnTimelineClicked" />
                 <Separator />
+                <MenuItem Header="Язык интерфейса (UI-04)" x:Name="LanguageMenu">
+                    <MenuItem Header="Русский" Click="OnLanguageRuClicked" />
+                    <MenuItem Header="English" Click="OnLanguageEnClicked" />
+                </MenuItem>
+                <Separator />
                 <MenuItem Header="Синхронная навигация панелей" Click="OnSyncNavModeClicked">
                     <MenuItem Header="Выключена" Click="OnSyncNavOffClicked" />
                     <MenuItem Header="Зеркальная" Click="OnSyncNavMirrorClicked" />

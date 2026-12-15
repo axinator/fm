@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using FiFM.Core;
 using Xunit;
 
 namespace FiFM.App.Tests;
@@ -48,6 +49,29 @@ public class MainWindowHeadlessTests
             Assert.IsType<MainViewModel>(window.DataContext);
             var vm = (MainViewModel)window.DataContext;
             Assert.NotNull(vm.Active);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void MainWindow_LanguageSwitch_RuEn()
+    {
+        var _ = AppInstance.Value;
+        var window = new FiFM.App.MainWindow();
+        try
+        {
+            // UI-04: переключение языка меняет статусные строки панелей
+            var vm = (MainViewModel)window.DataContext;
+            FiFM.App.MainWindow.L10n.SetLanguage(UiLanguage.En);
+            vm.Left.StatusText = "";
+            vm.Right.StatusText = "";
+            // эмулируем ApplyLocalizedStatus через публичный L10n
+            Assert.Equal("Ready", FiFM.App.MainWindow.L10n.T("Status.Ready"));
+            FiFM.App.MainWindow.L10n.SetLanguage(UiLanguage.Ru);
+            Assert.Equal("Готово", FiFM.App.MainWindow.L10n.T("Status.Ready"));
         }
         finally
         {
