@@ -226,7 +226,7 @@ public sealed class ViewerDialog : Window
         }
     }
 
-    /// <summary>Вкладка «Картинка»: изображение, если формат поддерживается.</summary>
+    /// <summary>Вкладка «Картинка»: изображение с масштабом и поворотом (VIEW-04).</summary>
     private static Control BuildImageTab(IFileSystem fs, string path)
     {
         var ext = Path.GetExtension(path).ToLowerInvariant();
@@ -241,12 +241,69 @@ public sealed class ViewerDialog : Window
             stream.CopyTo(memory);
             memory.Position = 0;
             var bitmap = new Bitmap(memory);
-            return new Image
+
+            var image = new Image
             {
                 Source = bitmap,
                 Stretch = Stretch.Uniform,
                 Margin = new Thickness(8),
             };
+
+            // VIEW-04: состояние просмотра (масштаб/поворот)
+            var state = ImageViewState.Initial;
+            var status = new TextBlock
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = Brushes.Gray,
+                Margin = new Thickness(12, 0, 0, 0),
+            };
+
+            void Apply()
+            {
+                image.RenderTransform = new TransformGroup
+                {
+                    Children =
+                    [
+                        new RotateTransform { Angle = state.RotationDegrees },
+                        new ScaleTransform { ScaleX = state.Zoom, ScaleY = state.Zoom },
+                    ],
+                };
+                status.Text = $"Масштаб: {state.Zoom * 100:0.#}% · Поворот: {state.RotationDegrees}°";
+            }
+
+            var zoomIn = new Button { Content = "Увеличить (+)", MinWidth = 110 };
+            var zoomOut = new Button { Content = "Уменьшить (−)", MinWidth = 110 };
+            var rotate = new Button { Content = "Повернуть (R)", MinWidth = 110 };
+            var fit = new Button { Content = "Вписать в окно", MinWidth = 120 };
+            var reset = new Button { Content = "Сбросить", MinWidth = 100 };
+
+            zoomIn.Click += (_, _) => { state = state with { Zoom = ImageViewer.ZoomIn(state.Zoom), Fit = false }; Apply(); };
+            zoomOut.Click += (_, _) => { state = state with { Zoom = ImageViewer.ZoomOut(state.Zoom), Fit = false }; Apply(); };
+            rotate.Click += (_, _) => { state = state with { RotationDegrees = ImageViewer.RotateClockwise(state.RotationDegrees) }; Apply(); };
+            fit.Click += (_, _) =>
+            {
+                if (bitmap.Size.Width > 0 && bitmap.Size.Height > 0)
+                {
+                    state = state with { Zoom = ImageViewer.ComputeFitZoom(bitmap.Size.Width, bitmap.Size.Height, image.Bounds.Width, image.Bounds.Height), Fit = true };
+                    Apply();
+                }
+            };
+            reset.Click += (_, _) => { state = ImageViewState.Initial; Apply(); };
+
+            var bottom = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+            bottom.Children.Add(reset);
+            bottom.Children.Add(fit);
+            bottom.Children.Add(rotate);
+            bottom.Children.Add(zoomOut);
+            bottom.Children.Add(zoomIn);
+            bottom.Children.Add(status);
+
+            var root = new DockPanel { Margin = new Thickness(8) };
+            DockPanel.SetDock(bottom, Dock.Bottom);
+            root.Children.Add(bottom);
+            root.Children.Add(image);
+            Apply();
+            return root;
         }
         catch (Exception ex)
         {
