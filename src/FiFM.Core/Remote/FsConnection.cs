@@ -14,6 +14,12 @@ public enum FsProtocol
 
     /// <summary>SFTP (поверх SSH).</summary>
     Sftp,
+
+    /// <summary>WebDAV (HTTP).</summary>
+    WebDav,
+
+    /// <summary>WebDAV поверх TLS (HTTPS).</summary>
+    WebDavs,
 }
 
 /// <summary>
@@ -57,6 +63,8 @@ public sealed record FsConnection
     {
         FsProtocol.Ftp or FsProtocol.Ftps => 21,
         FsProtocol.Sftp => 22,
+        FsProtocol.WebDav => 80,
+        FsProtocol.WebDavs => 443,
         _ => 0,
     };
 }

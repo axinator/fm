@@ -26,3 +26,17 @@ public sealed class SftpFsProvider : IFsProvider
     /// <inheritdoc/>
     public IFileSystem Connect(FsConnection connection) => new SftpFileSystem(connection);
 }
+
+/// <summary>Провайдер WebDAV/WebDAVS (HTTP-методы RFC 4918 поверх HttpClient).</summary>
+public sealed class WebDavFsProvider : IFsProvider
+{
+    /// <inheritdoc/>
+    public string Name => "WebDAV";
+
+    /// <inheritdoc/>
+    public bool CanHandle(FsProtocol protocol) =>
+        protocol is FsProtocol.WebDav or FsProtocol.WebDavs;
+
+    /// <inheritdoc/>
+    public IFileSystem Connect(FsConnection connection) => new WebDavFileSystem(connection);
+}

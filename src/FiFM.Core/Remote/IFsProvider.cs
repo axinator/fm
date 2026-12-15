@@ -44,12 +44,13 @@ public sealed class FsProviderFactory
         _providers = (providers ?? DefaultProviders()).ToList();
     }
 
-    /// <summary>Стандартный набор провайдеров: локальный, FTP/FTPS, SFTP.</summary>
+    /// <summary>Стандартный набор провайдеров: локальный, FTP/FTPS, SFTP, WebDAV.</summary>
     private static IEnumerable<IFsProvider> DefaultProviders()
     {
         yield return new LocalFsProvider();
         yield return new FtpFsProvider();
         yield return new SftpFsProvider();
+        yield return new WebDavFsProvider();
     }
 
     /// <summary>Провайдер, способный обслужить протокол; null — если нет.</summary>
@@ -58,7 +59,7 @@ public sealed class FsProviderFactory
 
     /// <summary>Список поддерживаемых протоколов.</summary>
     public IReadOnlyList<FsProtocol> SupportedProtocols =>
-        [FsProtocol.Local, FsProtocol.Ftp, FsProtocol.Ftps, FsProtocol.Sftp];
+        [FsProtocol.Local, FsProtocol.Ftp, FsProtocol.Ftps, FsProtocol.Sftp, FsProtocol.WebDav, FsProtocol.WebDavs];
 
     /// <summary>Создаёт файловую систему по параметрам подключения.</summary>
     /// <exception cref="NotSupportedException">Протокол не поддерживается ни одним провайдером.</exception>

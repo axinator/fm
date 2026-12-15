@@ -132,11 +132,11 @@ fm/
 │       ├── EditorDialog.cs      редактор файла (F4): Ctrl+S, кодировка/BOM
 │       ├── MultiRenameDialog.cs диалог массового переименования
 │       ├── SettingsDialog.cs     диалог настроек (F9), выбор темы
-│       ├── ConnectDialog.cs      подключение к серверу (Ctrl+F8): FTP/FTPS/SFTP
+│       ├── ConnectDialog.cs      подключение к серверу (Ctrl+F8): FTP/FTPS/SFTP/WebDAV
 │       ├── ThemeHelper.cs        применение светлой/тёмной/системной темы
 │       └── UiHelpers.cs         диалоги ввода, просмотра и свойств
 └── tests/
-    └── FiFM.Core.Tests/       — 697 юнит-тестов (xUnit)
+    └── FiFM.Core.Tests/       — 1122 юнит-тестов (xUnit)
 ```
 
 ## Сборка и запуск
@@ -169,7 +169,7 @@ docs/PLAN-18-27.md, «Решение по AOT (PERF-05)»).
 
 ## Тестирование
 
-Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 1104 тестов):
+Все функции ядра покрыты юнит-тестами (`tests/FiFM.Core.Tests`, 1122 тестов):
 
 | Область | Тесты |
 |---|---|

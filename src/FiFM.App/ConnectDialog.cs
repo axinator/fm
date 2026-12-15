@@ -8,7 +8,7 @@ namespace FiFM.App;
 
 /// <summary>
 /// Диалог «Подключиться к серверу» (Ctrl+F8): параметры подключения
-/// к удалённой файловой системе (FTP/FTPS/SFTP) и выбор панели-цели.
+/// к удалённой файловой системе (FTP/FTPS/SFTP/WebDAV) и выбор панели-цели.
 /// Аналог подключения wfx в Total Commander / ftpfs в Midnight Commander.
 /// </summary>
 public sealed class ConnectDialog : Window
@@ -48,6 +48,8 @@ public sealed class ConnectDialog : Window
         _protocol.Items.Add(new ComboBoxItem { Content = "FTP" });
         _protocol.Items.Add(new ComboBoxItem { Content = "FTPS (TLS)" });
         _protocol.Items.Add(new ComboBoxItem { Content = "SFTP (SSH)" });
+        _protocol.Items.Add(new ComboBoxItem { Content = "WebDAV" });
+        _protocol.Items.Add(new ComboBoxItem { Content = "WebDAVS (HTTPS)" });
         _protocol.SelectedIndex = 0;
 
         // Сохранённое подключение — заполняем форму последним соединением
@@ -60,6 +62,8 @@ public sealed class ConnectDialog : Window
             {
                 FsProtocol.Ftps => 1,
                 FsProtocol.Sftp => 2,
+                FsProtocol.WebDav => 3,
+                FsProtocol.WebDavs => 4,
                 _ => 0,
             };
 
@@ -134,6 +138,8 @@ public sealed class ConnectDialog : Window
         {
             1 => FsProtocol.Ftps,
             2 => FsProtocol.Sftp,
+            3 => FsProtocol.WebDav,
+            4 => FsProtocol.WebDavs,
             _ => FsProtocol.Ftp,
         };
 
