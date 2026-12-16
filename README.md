@@ -156,7 +156,10 @@ dotnet run --project src/FiFM.App   # запуск приложения
 ### Публикация
 
 `scripts/publish.ps1` — self-contained single-file публикация для win-x64
-(артефакты в `release/`, каталог в `.gitignore`):
+(артефакты в `release/`, каталог в `.gitignore`). Результат — ровно один
+`FiFM.exe`: нативные библиотеки (SkiaSharp, HarfBuzz) вшиты внутрь
+(`IncludeNativeLibrariesForSelfExtract`), bundled-ассеты сжаты LZMA
+(`EnableCompressionInSingleFile`), .pdb/.dll в каталоге не остаются:
 
 ```powershell
 pwsh scripts/publish.ps1            # single-file → release/win-x64

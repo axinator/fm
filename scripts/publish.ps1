@@ -43,6 +43,11 @@ $publishArgs = @(
     "--runtime", $Rid,
     "--self-contained", "true",
     "-p:PublishSingleFile=true",
+    # Нативные библиотеки (SkiaSharp, HarfBuzz) внутри exe — иначе на диске
+    # остаются отдельные .dll и «один файл» не получается
+    "-p:IncludeNativeLibrariesForSelfExtract=true",
+    # LZMA-сжатие bundled-ассетов: размер exe падает примерно вдвое
+    "-p:EnableCompressionInSingleFile=true",
     "--output", $outDir
 )
 if ($Trimmed) {
@@ -55,6 +60,12 @@ if ($LASTEXITCODE -ne 0) {
     Write-Error "Публикация завершилась с ошибкой (код $LASTEXITCODE)."
     exit $LASTEXITCODE
 }
+
+# Релиз — ровно один исполняемый файл: нативные .dll и отладочные .pdb
+# в каталоге публикации не нужны (pdb дёргаются только при отладке)
+Get-ChildItem $outDir -Include *.pdb,*.dll -Recurse |
+    Where-Object { $_.Name -ne 'FiFM.exe' } |
+    Remove-Item -Force
 
 # Дымовой тест: --version отрабатывает до инициализации Avalonia.
 # GUI-приложение (WinExe) не перехватывается через «&» — используем
