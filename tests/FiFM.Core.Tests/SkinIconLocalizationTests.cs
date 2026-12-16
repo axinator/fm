@@ -129,6 +129,38 @@ public class FileIconResolverTests
     [InlineData(IconCategory.Unknown, "file")]
     public void IconKey_Mapping(IconCategory category, string expected) =>
         Assert.Equal(expected, FileIconResolver.IconKey(category));
+
+    [Theory]
+    [InlineData(IconCategory.Directory, "📁")]
+    [InlineData(IconCategory.Executable, "🚀")]
+    [InlineData(IconCategory.Archive, "📦")]
+    [InlineData(IconCategory.Image, "🖼")]
+    [InlineData(IconCategory.Audio, "🎵")]
+    [InlineData(IconCategory.Video, "🎬")]
+    [InlineData(IconCategory.Text, "📄")]
+    [InlineData(IconCategory.Unknown, "❓")]
+    public void Glyph_Mapping(IconCategory category, string expected) =>
+        Assert.Equal(expected, FileIconResolver.Glyph(category));
+
+    [Theory]
+    [InlineData("dir", true, "📁")]
+    [InlineData("app.exe", false, "🚀")]
+    [InlineData("script.BAT", false, "🚀")]
+    [InlineData("pack.zip", false, "📦")]
+    [InlineData("pic.JPG", false, "🖼")]
+    [InlineData("track.mp3", false, "🎵")]
+    [InlineData("clip.mkv", false, "🎬")]
+    [InlineData("doc.md", false, "📄")]
+    [InlineData("strange.xyz", false, "❓")]
+    public void EntryIcon_ByCategory(string name, bool isDir, string expected) =>
+        Assert.Equal(expected, Entry(name, isDir).Icon);
+
+    [Fact]
+    public void EntryIcon_ParentEntry_IsFolderGlyph()
+    {
+        // Служебная запись «..» — каталог, глиф папки
+        Assert.Equal("📁", FileEntry.ParentEntry.Icon);
+    }
 }
 
 /// <summary>

@@ -76,4 +76,21 @@ public static class FileIconResolver
         IconCategory.Text => "text",
         _ => "file",
     };
+
+    /// <summary>
+    /// Эмодзи-глиф категории для текстового отображения в панелях (UI-02).
+    /// Используется как фолбэк, когда настоящая иконка недоступна
+    /// (не-Windows, нет встроенной иконки у файла).
+    /// </summary>
+    public static string Glyph(IconCategory category) => category switch
+    {
+        IconCategory.Directory => "📁",
+        IconCategory.Executable => "🚀",
+        IconCategory.Archive => "📦",
+        IconCategory.Image => "🖼",
+        IconCategory.Audio => "🎵",
+        IconCategory.Video => "🎬",
+        IconCategory.Text => "📄",
+        _ => "❓",
+    };
 }

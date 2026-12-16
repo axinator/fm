@@ -44,8 +44,11 @@ public sealed class FileEntry
     /// <summary>Признак «только чтение».</summary>
     public bool IsReadOnly => (Attributes & FileAttributes.ReadOnly) != 0;
 
-    /// <summary>Символ-иконка для отображения в UI: папка или файл.</summary>
-    public string Icon => IsDirectory ? "📁" : "📄";
+    /// <summary>
+    /// Символ-иконка для отображения в UI (UI-02): глиф по категории типа файла
+    /// (каталог, исполняемый файл, архив, картинка, аудио, видео, текст).
+    /// </summary>
+    public string Icon => FileIconResolver.Glyph(FileIconResolver.Resolve(this));
 
     /// <summary>Читаемый размер: «1,5 КБ», «2,3 МБ» и т.п. для каталогов — «&lt;DIR&gt;».</summary>
     public string SizeText => IsDirectory

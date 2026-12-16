@@ -323,11 +323,24 @@ public partial class MainWindow : Window
                     ? new GridLength(col.Width) : new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions = defs;
 
-            grid.Children.Add(new TextBlock
-            {
-                Text = row.IconGlyph,
-            });
-            Grid.SetColumn(grid.Children[0], 0);
+            // Иконка (UI-02): настоящая иконка исполняемого файла (Windows),
+            // иначе глиф по типу файла (папка/архив/картинка/…)
+            Control icon = row.IconSource is { } img
+                ? new Image
+                {
+                    Source = img,
+                    Width = 16,
+                    Height = 16,
+                    Stretch = Stretch.Uniform,
+                    VerticalAlignment = VerticalAlignment.Center,
+                }
+                : new TextBlock
+                {
+                    Text = row.IconGlyph,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+            grid.Children.Add(icon);
+            Grid.SetColumn(icon, 0);
             for (int i = 0; i < kinds.Length; i++)
             {
                 var cell = new TextBlock

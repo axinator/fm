@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using FiFM.Core;
 
 namespace FiFM.App;
@@ -22,8 +23,29 @@ public sealed class RowModel
     /// <summary>Исходный элемент файловой системы.</summary>
     public FileEntry Entry { get; }
 
-    /// <summary>Символ-иконка (папка/файл).</summary>
+    /// <summary>Символ-иконка по типу файла (глиф категории, UI-02).</summary>
     public string IconGlyph { get; }
+
+    private IImage? _iconSource;
+    private bool _iconLoaded;
+
+    /// <summary>
+    /// Настоящая иконка файла (исполняемые на Windows) или null —
+    /// тогда отображается глиф <see cref="IconGlyph"/>. Вычисляется лениво:
+    /// извлечение происходит только при показе строки, а не при сканировании.
+    /// </summary>
+    public IImage? IconSource
+    {
+        get
+        {
+            if (!_iconLoaded)
+            {
+                _iconLoaded = true;
+                _iconSource = IconService.TryGetRealIcon(Entry);
+            }
+            return _iconSource;
+        }
+    }
 
     /// <summary>Текст имени (для столбца «Имя»).</summary>
     public string NameText { get; }
