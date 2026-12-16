@@ -14,7 +14,7 @@ namespace FiFM.App.Tests;
 public class MainWindowHeadlessTests
 {
     // Настройка Avalonia возможна только один раз за процесс — кэшируем приложение
-    private static readonly Lazy<Application> AppInstance = new(() =>
+    internal static readonly Lazy<Application> AppInstance = new(() =>
     {
         AppBuilder.Configure<App>()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions())

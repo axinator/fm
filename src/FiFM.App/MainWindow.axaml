@@ -15,7 +15,7 @@
 
     <!-- ===== Контекстное меню панелей ===== -->
     <Window.ContextMenu>
-        <ContextMenu>
+        <ContextMenu x:Name="PanelContextMenu">
             <MenuItem Header="Открыть" Click="OnCtxOpen" />
             <MenuItem Header="Просмотр (F3)" Command="{Binding ViewCommand}" />
             <MenuItem Header="Редактировать (F4)" Command="{Binding EditCommand}" />

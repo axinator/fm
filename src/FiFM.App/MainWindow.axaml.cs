@@ -172,6 +172,9 @@ public partial class MainWindow : Window
         _vm.TabSet.Changed += OnTabSetChanged;
 
         Loaded += OnLoaded;
+        // Контекстное меню не наследует DataContext окна автоматически:
+        // привязываем его к MainViewModel явно, иначе все команды в меню = null
+        if (PanelContextMenu is not null) PanelContextMenu.DataContext = _vm;
     }
 
     // ===================== Панели и списки =====================
