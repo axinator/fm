@@ -459,6 +459,9 @@ public partial class MainWindow : Window
         // Перетаскивание элементов между панелями (стиль TC/MC)
         list.PointerMoved += OnListPointerMoved;
         list.PointerReleased += OnListPointerReleased;
+        // Любое изменение выделения в UI (клик, стрелки, Ctrl+клик) копируется
+        // в модель панели — иначе ViewCommand/F3 видит пустое SelectedPaths
+        list.SelectionChanged += (_, _) => OnListSelectionChanged(list);
         if (!_allowDropLists.Contains(list))
         {
             _allowDropLists.Add(list);
@@ -600,10 +603,26 @@ public partial class MainWindow : Window
         _quickFilterTimer.Start();
     }
 
+    /// <summary>
+    /// Изменение выделения списка панели: синхронизируем UI -> модель и
+    /// обновляем статус/быстрый просмотр. Работает для клика, стрелок и
+    /// Ctrl+клика — встроенный выбор ListBox применяется после PointerPressed.
+    /// </summary>
+    private void OnListSelectionChanged(ListBox list)
+    {
+        if (_guardUiEvents) return; // программные изменения не трогают модель
+        var panel = ReferenceEquals(list, LeftList) ? _vm.Left : _vm.Right;
+        SyncSelectionFromUi(panel);
+        _vm.UpdateAll();
+    }
+
     /// <summary>Копирует выделение UI в модель активной панели.</summary>
     private void SyncSelectionFromUi()
+        => SyncSelectionFromUi(_lastPressedPanel ?? _vm.Active);
+
+    /// <summary>Копирует выделение UI в модель указанной панели.</summary>
+    private void SyncSelectionFromUi(PanelViewModel panel)
     {
-        var panel = _lastPressedPanel ?? _vm.Active;
         var list = ReferenceEquals(panel, _vm.Left) ? LeftList : RightList;
 
         // Синхронизируем выделение: UI -> модель
